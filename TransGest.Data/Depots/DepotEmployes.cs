@@ -1,0 +1,80 @@
+using TransGest.Core.Interfaces;
+using TransGest.Core.Modeles.Personnes;
+using TransGest.Data.Securite;
+using static TransGest.Data.BaseDeDonnees;
+
+namespace TransGest.Data.Depots;
+
+// =====================================================================
+// CONNEXION : fait (Sarah).   CRUD DES EMPLOYÉS : à compléter par TRACY (branche feature/crud-employes)
+// =====================================================================
+public class DepotEmployes : IRepository<Employe>
+{
+    private readonly BaseDeDonnees _db;
+
+    public DepotEmployes(BaseDeDonnees db)
+    {
+        _db = db;
+        CreerAdministrateurParDefaut();
+    }
+
+    // >>> FONCTIONNALITE : CONNEXION
+    // Renvoie l'employé si le login et le mot de passe sont bons, sinon null.
+    // POLYMORPHISME : on renvoie un Employe, qui est en réalité un Caissier, un Administrateur...
+    public Employe? Connecter(string login, string motDePasse)
+    {
+        using var c = _db.Ouvrir();
+        using var cmd = Commande(c, "SELECT Id, Nom, IFNULL(Telephone,''), Login, MotDePasseHash, Role, IFNULL(AgenceId,0), Actif FROM Employes WHERE Login = $l",
+            ("$l", login.Trim().ToLowerInvariant()));
+        using var r = cmd.ExecuteReader();
+        if (!r.Read()) return null;
+        var e = Lire(r);
+        if (!e.Actif || !MotDePasse.Verifier(motDePasse, e.MotDePasseHash)) return null;
+        return e;
+    }
+
+    /// <summary>Au premier lancement : un compte admin / admin123 pour pouvoir entrer.</summary>
+    private void CreerAdministrateurParDefaut()
+    {
+        using var c = _db.Ouvrir();
+        if (Compter(c, "SELECT COUNT(*) FROM Employes") > 0) return;
+        Executer(c, "INSERT INTO Employes (Nom, Login, MotDePasseHash, Role, Actif) VALUES ('Administrateur', 'admin', $h, $r, 1)",
+            ("$h", MotDePasse.Hacher("admin123")), ("$r", (int)Role.Administrateur));
+    }
+
+    public List<Employe> Lister()
+    {
+        using var c = _db.Ouvrir();
+        using var cmd = Commande(c, "SELECT Id, Nom, IFNULL(Telephone,''), Login, MotDePasseHash, Role, IFNULL(AgenceId,0), Actif FROM Employes ORDER BY Nom");
+        using var r = cmd.ExecuteReader();
+        var liste = new List<Employe>();
+        while (r.Read()) liste.Add(Lire(r));
+        return liste;
+    }
+
+    // TODO Tracy : sur le modèle de DepotAgences.Trouver
+    public Employe? Trouver(int id) => Lister().FirstOrDefault(e => e.Id == id);
+
+    // TODO Tracy : créer un compte. Le login est unique (en minuscules), le mot de passe passe par MotDePasse.Hacher(...).
+    // Attention : le mot de passe en clair n'est pas dans Employe ; ajoutez une méthode Ajouter(Employe e, string motDePasse).
+    public string? Ajouter(Employe e) => "Ajouter un employé : pas encore fait (Tracy).";
+
+    // TODO Tracy : modifier le nom, le téléphone, l'agence et l'état Actif.
+    public string? Modifier(Employe e) => "Modifier un employé : pas encore fait (Tracy).";
+
+    // TODO Tracy : refuser si l'employé a déjà vendu (table Reservations, colonne VendeurId) : dans ce cas on le désactive.
+    public string? Supprimer(int id) => "Supprimer un employé : pas encore fait (Tracy).";
+
+    private static Employe Lire(Microsoft.Data.Sqlite.SqliteDataReader r)
+    {
+        var e = Employe.Creer((Role)r.GetInt32(5));
+        e.Id = r.GetInt32(0);
+        e.Nom = r.GetString(1);
+        e.Telephone = r.GetString(2);
+        e.Login = r.GetString(3);
+        e.MotDePasseHash = r.GetString(4);
+        e.AgenceId = r.GetInt32(6);
+        e.Actif = r.GetInt32(7) == 1;
+        return e;
+    }
+}
