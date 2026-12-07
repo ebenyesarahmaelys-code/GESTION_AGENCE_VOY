@@ -1,30 +1,28 @@
-\- \*\*Sécurité\*\* : les mots de passe sont stockés sous forme hachée
+| Élément | Choix |
 
-&#x20; (PBKDF2) et jamais en clair. L'accès aux écrans dépend du rôle.
+|---|---|
 
-\- \*\*Fiabilité des données\*\* : un siège ne peut pas être vendu deux
+| Langage et plateforme | C# sur .NET 10 |
 
-&#x20; fois, et un car ou un chauffeur ne peut pas être sur deux départs
+| Interface | WPF, architecture MVVM |
 
-&#x20; à la même heure. Les requêtes SQL sont paramétrées.
+| Base de données | MySQL, hébergée avec WampServer (SQLite refusé par l'enseignant) |
 
-\- \*\*Disponibilité en réseau\*\* : plusieurs postes se connectent à la
+| Génération des billets | QuestPDF (PDF) et QRCoder (QR code) |
 
-&#x20; même base MySQL ; l'administrateur voit l'activité de la caisse
+| Sécurité des mots de passe | Hachage PBKDF2 |
 
-&#x20; en direct depuis un autre poste.
+| Modélisation | PowerAMC (diagrammes UML) |
 
-\- \*\*Ergonomie\*\* : interface claire et sobre, adaptée à chaque rôle,
+| Gestion de versions | Git et GitHub, une branche par fonctionnalité, fusion par Pull Request |
 
-&#x20; utilisable par un caissier sans formation longue.
+| Environnement | Windows, postes reliés au même réseau local |
 
-\- \*\*Performance\*\* : les opérations courantes (recherche d'un départ,
 
-&#x20; réservation, paiement) répondent en moins de quelques secondes.
 
-\- \*\*Maintenabilité\*\* : code organisé en couches (Core, Data, App),
+Le projet est organisé en trois parties : TransGest.Core (logique
 
-&#x20; classes abstraites et interface IRepository, un dépôt par entité,
+métier), TransGest.Data (accès à la base MySQL) et TransGest.App
 
-&#x20; travail suivi sur Git avec une branche par fonctionnalité.
+(écrans WPF et billets PDF).
 
