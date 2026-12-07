@@ -1,0 +1,8 @@
+<UserControl x:Class="TransGest.App.Views.BientotView"
+             xmlns="http://schemas.microsoft.com/winfx/2006/xaml/presentation"
+             xmlns:x="http://schemas.microsoft.com/winfx/2006/xaml">
+    <StackPanel>
+        <TextBlock x:Name="TxtTitre" FontSize="22" FontWeight="Bold" />
+        <TextBlock x:Name="TxtDescription" Foreground="Gray" Margin="0,8,0,0" TextWrapping="Wrap" />
+    </StackPanel>
+</UserControl>

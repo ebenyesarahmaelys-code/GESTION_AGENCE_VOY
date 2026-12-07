@@ -1,0 +1,43 @@
+<UserControl x:Class="TransGest.App.Views.AgencesView"
+             xmlns="http://schemas.microsoft.com/winfx/2006/xaml/presentation"
+             xmlns:x="http://schemas.microsoft.com/winfx/2006/xaml">
+    <!-- EXEMPLE D'ÉCRAN CRUD : une liste à gauche, un formulaire à droite -->
+    <Grid>
+        <Grid.ColumnDefinitions>
+            <ColumnDefinition Width="*" />
+            <ColumnDefinition Width="300" />
+        </Grid.ColumnDefinitions>
+        <Grid.RowDefinitions>
+            <RowDefinition Height="Auto" />
+            <RowDefinition Height="*" />
+        </Grid.RowDefinitions>
+
+        <TextBlock Text="Agences" FontSize="22" FontWeight="Bold" Margin="0,0,0,16" />
+
+        <DataGrid x:Name="Grille" Grid.Row="1" AutoGenerateColumns="False" IsReadOnly="True"
+                  SelectionMode="Single" SelectionChanged="OnSelection" HeadersVisibility="Column"
+                  Background="White" GridLinesVisibility="Horizontal">
+            <DataGrid.Columns>
+                <DataGridTextColumn Header="Code" Binding="{Binding Code}" Width="70" />
+                <DataGridTextColumn Header="Nom" Binding="{Binding Nom}" Width="*" />
+                <DataGridTextColumn Header="Ville" Binding="{Binding Ville}" Width="*" />
+            </DataGrid.Columns>
+        </DataGrid>
+
+        <StackPanel Grid.Row="1" Grid.Column="1" Margin="24,0,0,0">
+            <TextBlock Text="Nom" />
+            <TextBox x:Name="TxtNom" />
+            <TextBlock Text="Ville" />
+            <TextBox x:Name="TxtVille" />
+            <TextBlock Text="Code (3 lettres)" />
+            <TextBox x:Name="TxtCode" MaxLength="3" CharacterCasing="Upper" />
+            <TextBlock x:Name="TxtMessage" Foreground="Firebrick" TextWrapping="Wrap" Margin="0,0,0,10" />
+            <WrapPanel>
+                <Button Content="Ajouter" Click="OnAjouter" Margin="0,0,8,8" />
+                <Button Content="Modifier" Click="OnModifier" Margin="0,0,8,8" />
+                <Button Content="Supprimer" Click="OnSupprimer" Margin="0,0,8,8" />
+                <Button Content="Vider" Click="OnVider" Margin="0,0,8,8" />
+            </WrapPanel>
+        </StackPanel>
+    </Grid>
+</UserControl>

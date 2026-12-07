@@ -1,0 +1,24 @@
+<Window x:Class="TransGest.App.Views.MainWindow"
+        xmlns="http://schemas.microsoft.com/winfx/2006/xaml/presentation"
+        xmlns:x="http://schemas.microsoft.com/winfx/2006/xaml"
+        Title="TransGest" Width="1150" Height="720" WindowStartupLocation="CenterScreen"
+        Background="{StaticResource Fond}">
+    <DockPanel>
+        <!-- Barre du haut : utilisateur connecté -->
+        <Border DockPanel.Dock="Top" Background="White" BorderBrush="#E0E0DC" BorderThickness="0,0,0,1" Padding="20,12">
+            <DockPanel>
+                <Button DockPanel.Dock="Right" Content="Déconnexion" Click="OnDeconnexion" Margin="0" />
+                <StackPanel>
+                    <TextBlock Text="TransGest" FontSize="18" FontWeight="Bold" Foreground="{StaticResource Accent}" />
+                    <TextBlock x:Name="TxtUtilisateur" Foreground="Gray" />
+                </StackPanel>
+            </DockPanel>
+        </Border>
+        <!-- Menu de gauche : construit selon le rôle -->
+        <Border DockPanel.Dock="Left" Width="210" Background="White" BorderBrush="#E0E0DC" BorderThickness="0,0,1,0">
+            <StackPanel x:Name="Menu" Margin="12" />
+        </Border>
+        <!-- Zone centrale : l'écran choisi -->
+        <ContentControl x:Name="Contenu" Margin="24" />
+    </DockPanel>
+</Window>
