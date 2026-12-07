@@ -1,58 +1,30 @@
-\### BF1. Authentification et rôles
+\- \*\*Sécurité\*\* : les mots de passe sont stockés sous forme hachée
 
-\- Connexion par identifiant et mot de passe.
+&#x20; (PBKDF2) et jamais en clair. L'accès aux écrans dépend du rôle.
 
-\- Affichage de l'écran d'accueil selon le rôle de l'utilisateur.
+\- \*\*Fiabilité des données\*\* : un siège ne peut pas être vendu deux
 
+&#x20; fois, et un car ou un chauffeur ne peut pas être sur deux départs
 
+&#x20; à la même heure. Les requêtes SQL sont paramétrées.
 
-\### BF2. Gestion des données de base
+\- \*\*Disponibilité en réseau\*\* : plusieurs postes se connectent à la
 
-\- CRUD des lignes (ville de départ, ville d'arrivée, prix).
+&#x20; même base MySQL ; l'administrateur voit l'activité de la caisse
 
-\- CRUD des employés (nom, rôle, identifiants).
+&#x20; en direct depuis un autre poste.
 
-\- CRUD des cars (Standard et VIP) et des chauffeurs.
+\- \*\*Ergonomie\*\* : interface claire et sobre, adaptée à chaque rôle,
 
-\- CRUD des clients (nom, téléphone, CNI saisie manuellement).
+&#x20; utilisable par un caissier sans formation longue.
 
+\- \*\*Performance\*\* : les opérations courantes (recherche d'un départ,
 
+&#x20; réservation, paiement) répondent en moins de quelques secondes.
 
-\### BF3. Gestion des départs
+\- \*\*Maintenabilité\*\* : code organisé en couches (Core, Data, App),
 
-\- Création d'un départ (ligne, car, chauffeur, date et heure).
+&#x20; classes abstraites et interface IRepository, un dépôt par entité,
 
-\- Affichage des départs du jour et clôture d'un départ.
-
-\- Interdiction d'affecter un car ou un chauffeur à deux départs à
-
-&#x20; la même heure.
-
-
-
-\### BF4. Réservation
-
-\- Affichage du plan des sièges du car.
-
-\- Choix d'un siège et interdiction de vendre deux fois le même siège.
-
-\- Annulation et report d'une réservation.
-
-
-
-\### BF5. Paiement et billets
-
-\- Paiement par Orange Money, MTN MoMo ou espèces.
-
-\- Émission d'un billet avec un numéro unique après paiement.
-
-\- Consultation de l'historique des ventes.
-
-
-
-\### BF6. Suivi de l'activité
-
-\- Journal des opérations (ajout, modification, suppression)
-
-&#x20; consultable en direct par l'administrateur depuis un autre poste.
+&#x20; travail suivi sur Git avec une branche par fonctionnalité.
 
