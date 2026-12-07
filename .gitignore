@@ -1,0 +1,14 @@
+# Fichiers générés par Visual Studio / dotnet : on ne les met JAMAIS sur GitHub
+bin/
+obj/
+.vs/
+*.user
+*.suo
+*.cache
+# Base de données locale (chacun a la sienne dans %AppData%\TransGest)
+*.db
+*.db-wal
+*.db-shm
+# Divers
+*.log
+Thumbs.db
