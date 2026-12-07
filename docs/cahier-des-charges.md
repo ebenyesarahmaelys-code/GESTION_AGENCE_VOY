@@ -1,26 +1,58 @@
-Le système distingue cinq acteurs. Chacun accède à des écrans propres
+\### BF1. Authentification et rôles
 
-à son rôle après la connexion.
+\- Connexion par identifiant et mot de passe.
 
-
-
-| Acteur | Rôle dans le système |
-
-|---|---|
-
-| Caissier | Travaille au guichet : enregistre les clients, réserve les sièges, encaisse les paiements et remet les billets. |
-
-| Chef d'agence | Pilote l'activité : planifie les départs, suit les ventes et l'occupation des cars. |
-
-| Contrôleur | Gère l'embarquement : vérifie les billets des passagers avant le départ. |
-
-| Administrateur | Gère les données de base (lignes, cars, chauffeurs, employés) et suit l'activité de la caisse en direct. |
-
-| Client | Consulte les départs et gère ses réservations (espace en ligne, à venir). |
+\- Affichage de l'écran d'accueil selon le rôle de l'utilisateur.
 
 
 
-Chaque employé dispose d'un identifiant et d'un mot de passe protégé
+\### BF2. Gestion des données de base
 
-(haché) ; l'accès aux fonctions dépend de son rôle.
+\- CRUD des lignes (ville de départ, ville d'arrivée, prix).
+
+\- CRUD des employés (nom, rôle, identifiants).
+
+\- CRUD des cars (Standard et VIP) et des chauffeurs.
+
+\- CRUD des clients (nom, téléphone, CNI saisie manuellement).
+
+
+
+\### BF3. Gestion des départs
+
+\- Création d'un départ (ligne, car, chauffeur, date et heure).
+
+\- Affichage des départs du jour et clôture d'un départ.
+
+\- Interdiction d'affecter un car ou un chauffeur à deux départs à
+
+&#x20; la même heure.
+
+
+
+\### BF4. Réservation
+
+\- Affichage du plan des sièges du car.
+
+\- Choix d'un siège et interdiction de vendre deux fois le même siège.
+
+\- Annulation et report d'une réservation.
+
+
+
+\### BF5. Paiement et billets
+
+\- Paiement par Orange Money, MTN MoMo ou espèces.
+
+\- Émission d'un billet avec un numéro unique après paiement.
+
+\- Consultation de l'historique des ventes.
+
+
+
+\### BF6. Suivi de l'activité
+
+\- Journal des opérations (ajout, modification, suppression)
+
+&#x20; consultable en direct par l'administrateur depuis un autre poste.
 
