@@ -4,6 +4,7 @@ namespace TransGest.Data.Depots;
 
 // =====================================================================
 // À COMPLÉTER : Ompiba (branches feature/billets et feature/historique-ventes)
+// Chaque action importante est notée avec _db.Journaliser(c, "...") (l'admin la voit en direct).
 // =====================================================================
 public class DepotBillets
 {

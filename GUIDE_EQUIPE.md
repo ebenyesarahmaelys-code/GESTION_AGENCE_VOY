@@ -27,7 +27,9 @@
 - Paiements Orange Money et MTN MoMo (polymorphisme) : `TransGest.Core/Modeles/Paiements/PaiementMobile.cs`
 - Billets (numéro unique) et historique des ventes : `DepotBillets.cs`
 
-Dans chaque fichier, ce qu'il faut faire est écrit en commentaire (`TODO`). L'exemple complet à copier est `DepotAgences.cs`. Vous écrivez les classes et la logique ; Sarah fait les écrans et branche votre code.
+Avant de commencer : installer WAMP et préparer la base (voir `docs/INSTALLATION_RESEAU.md`, 2 minutes).
+
+Dans chaque fichier, ce qu'il faut faire est écrit en commentaire (`TODO`). Dans le SQL, les paramètres s'écrivent `@nom`, et chaque ajout, modification ou suppression se note avec `_db.Journaliser(c, "...")` pour que l'admin le voie en direct. L'exemple complet à copier est `DepotAgences.cs`. Vous écrivez les classes et la logique ; Sarah fait les écrans et branche votre code.
 
 ## Les branches
 

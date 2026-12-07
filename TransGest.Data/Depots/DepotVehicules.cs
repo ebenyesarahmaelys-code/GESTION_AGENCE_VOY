@@ -6,8 +6,9 @@ namespace TransGest.Data.Depots;
 
 // =====================================================================
 // À COMPLÉTER : Louis (branche feature/crud-cars)
-// Copiez le modèle de DepotAgences.cs : mêmes vérifications, SQL avec paramètres ($x),
-// et renvoyer null si tout va bien, sinon le message d'erreur.
+// Copiez le modèle de DepotAgences.cs : mêmes vérifications, SQL avec paramètres (@x),
+// renvoyer null si tout va bien, sinon le message d'erreur,
+// et noter chaque ajout / modification / suppression avec _db.Journaliser(c, "...").
 // HÉRITAGE : à la lecture, créer le bon objet avec Vehicule.Creer((Classe)classe) -> BusStandard ou BusVip.
 // Règles : immatriculation unique ; supprimer refusé si le car a des départs.
 // =====================================================================

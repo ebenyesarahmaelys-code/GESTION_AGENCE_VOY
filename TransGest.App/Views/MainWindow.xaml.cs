@@ -22,6 +22,7 @@ public partial class MainWindow : Window
         if (u.PeutFaire("planifier")) Ajouter("Départs", () => new BientotView("Départs", "Créer et clôturer les départs (Louis)."));
         if (u.PeutFaire("embarquer")) Ajouter("Embarquement", () => new BientotView("Embarquement", "Contrôle des billets (bonus)."));
         if (u.PeutFaire("statistiques")) Ajouter("Tableau de bord", () => new BientotView("Tableau de bord", "Ventes et remplissage (bonus)."));
+        if (u.PeutFaire("statistiques") || u.PeutFaire("administrer")) Ajouter("Activité en direct", () => new ActiviteView());
         if (u.PeutFaire("administrer"))
         {
             Ajouter("Agences", () => new AgencesView());

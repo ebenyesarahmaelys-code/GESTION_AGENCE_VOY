@@ -24,12 +24,15 @@ public class DepotEmployes : IRepository<Employe>
     public Employe? Connecter(string login, string motDePasse)
     {
         using var c = _db.Ouvrir();
-        using var cmd = Commande(c, "SELECT Id, Nom, IFNULL(Telephone,''), Login, MotDePasseHash, Role, IFNULL(AgenceId,0), Actif FROM Employes WHERE Login = $l",
-            ("$l", login.Trim().ToLowerInvariant()));
+        using var cmd = Commande(c, "SELECT Id, Nom, IFNULL(Telephone,''), Login, MotDePasseHash, Role, IFNULL(AgenceId,0), Actif FROM Employes WHERE Login = @l",
+            ("@l", login.Trim().ToLowerInvariant()));
         using var r = cmd.ExecuteReader();
         if (!r.Read()) return null;
         var e = Lire(r);
         if (!e.Actif || !MotDePasse.Verifier(motDePasse, e.MotDePasseHash)) return null;
+        r.Close();
+        _db.UtilisateurId = e.Id;
+        _db.Journaliser(c, $"Connexion de {e.Nom} ({e.Role})");
         return e;
     }
 
@@ -38,8 +41,8 @@ public class DepotEmployes : IRepository<Employe>
     {
         using var c = _db.Ouvrir();
         if (Compter(c, "SELECT COUNT(*) FROM Employes") > 0) return;
-        Executer(c, "INSERT INTO Employes (Nom, Login, MotDePasseHash, Role, Actif) VALUES ('Administrateur', 'admin', $h, $r, 1)",
-            ("$h", MotDePasse.Hacher("admin123")), ("$r", (int)Role.Administrateur));
+        Executer(c, "INSERT INTO Employes (Nom, Login, MotDePasseHash, Role, Actif) VALUES ('Administrateur', 'admin', @h, @r, 1)",
+            ("@h", MotDePasse.Hacher("admin123")), ("@r", (int)Role.Administrateur));
     }
 
     public List<Employe> Lister()
@@ -65,7 +68,7 @@ public class DepotEmployes : IRepository<Employe>
     // TODO Tracy : refuser si l'employé a déjà vendu (table Reservations, colonne VendeurId) : dans ce cas on le désactive.
     public string? Supprimer(int id) => "Supprimer un employé : pas encore fait (Tracy).";
 
-    private static Employe Lire(Microsoft.Data.Sqlite.SqliteDataReader r)
+    private static Employe Lire(MySqlConnector.MySqlDataReader r)
     {
         var e = Employe.Creer((Role)r.GetInt32(5));
         e.Id = r.GetInt32(0);
