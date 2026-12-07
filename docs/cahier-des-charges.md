@@ -218,17 +218,7 @@ Chaque employé dispose d'un identifiant et d'un mot de passe protégé
 
 \## 6. Contraintes techniques
 
-
-
-\## 7. Planning et répartition des tâches
-
-
-
-\## 8. Conclusion
-
-
-
-| Élément | Choix |
+&#x20;  | Élément | Choix |
 
 |---|---|
 
@@ -255,4 +245,38 @@ Le projet est organisé en trois parties : TransGest.Core (logique
 métier), TransGest.Data (accès à la base MySQL) et TransGest.App
 
 (écrans WPF et billets PDF).
+
+
+
+
+
+\## 7. Planning et répartition des tâches
+
+| Membre | Responsabilités |
+
+|---|---|
+
+| EBENYE Sarah | Base du projet, interface graphique, connexion et rôles, réservation des sièges, annulation et report, scan de la CNI, fusion des Pull Requests et tests finaux |
+
+| FODOUOP Tracy (cheffe de groupe) | Modélisation UML, cahier des charges, CRUD des lignes, CRUD des employés |
+
+| KACKTOM Louis | CRUD des cars et des chauffeurs, gestion des départs |
+
+| OMPIBA | CRUD des clients, paiements Orange Money et MTN MoMo, billets, historique des ventes |
+
+
+
+Le travail est organisé par fonctionnalité : chaque membre crée une
+
+branche par tâche, la termine, ouvre une Pull Request puis passe à la
+
+suivante. La date de rendu est fixée au jeudi.
+
+
+
+\## 8. Conclusion
+
+
+
+
 
