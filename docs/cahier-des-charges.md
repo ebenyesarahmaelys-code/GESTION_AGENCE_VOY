@@ -276,6 +276,26 @@ suivante. La date de rendu est fixée au jeudi.
 
 \## 8. Conclusion
 
+&#x20;Ce cahier des charges définit le cadre du projet TransGest : son
+
+contexte, ses objectifs, ses acteurs, ses besoins fonctionnels et non
+
+fonctionnels, ses contraintes techniques et la répartition du travail
+
+au sein de l'équipe.
+
+
+
+Il servira de référence tout au long du développement et de la
+
+modélisation UML (cas d'utilisation, classes, séquence). La solution
+
+retenue, une application WPF reliée à une base MySQL partagée, répond
+
+aux besoins d'une agence de voyage interurbain : fiabiliser la vente
+
+des billets, organiser les départs et suivre la caisse en temps réel.
+
 
 
 
