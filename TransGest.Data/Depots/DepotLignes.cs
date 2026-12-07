@@ -6,8 +6,9 @@ namespace TransGest.Data.Depots;
 
 // =====================================================================
 // À COMPLÉTER : Tracy (branche feature/crud-lignes)
-// Copiez le modèle de DepotAgences.cs : mêmes vérifications, SQL avec paramètres ($x),
-// et renvoyer null si tout va bien, sinon le message d'erreur.
+// Copiez le modèle de DepotAgences.cs : mêmes vérifications, SQL avec paramètres (@x),
+// renvoyer null si tout va bien, sinon le message d'erreur,
+// et noter chaque ajout / modification / suppression avec _db.Journaliser(c, "...").
 // Règles : agence de départ différente de l'arrivée ; prix > 0 ; durée > 0.
 // Lister : faire une jointure avec Agences pour remplir VilleDepart et VilleArrivee.
 // Supprimer : refuser si la ligne a des départs.

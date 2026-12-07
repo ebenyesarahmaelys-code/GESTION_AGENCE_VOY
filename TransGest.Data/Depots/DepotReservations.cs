@@ -5,6 +5,7 @@ namespace TransGest.Data.Depots;
 
 // =====================================================================
 // À COMPLÉTER : Sarah (branches feature/reservation-sieges et feature/annulation-report)
+// Chaque action importante est notée avec _db.Journaliser(c, "...") (l'admin la voit en direct).
 // =====================================================================
 public class DepotReservations
 {

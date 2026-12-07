@@ -1,32 +1,45 @@
-using Microsoft.Data.Sqlite;
+using MySqlConnector;
 
 namespace TransGest.Data;
 
 /// <summary>
-/// Le fichier SQLite (transgest.db) : ouverture et création des tables au premier lancement.
-/// Toutes les requêtes utilisent des PARAMÈTRES ($nom), jamais du texte collé dans le SQL (contre l'injection SQL).
+/// La base MySQL (WAMP) partagée par toutes les machines du réseau.
+/// Une machine fait office de SERVEUR (WAMP lancé) ; les autres s'y connectent avec son adresse IP.
+/// Toutes les requêtes utilisent des PARAMÈTRES (@nom), jamais du texte collé dans le SQL (contre l'injection SQL).
 /// </summary>
 public sealed class BaseDeDonnees
 {
-    public string Chemin { get; }
+    public const string NomBase = "transgest";
+    private const string Utilisateur = "transgest";
+    private const string MotDePasse = "transgest";
 
-    public BaseDeDonnees(string chemin)
+    /// <summary>Adresse du serveur : « localhost » sur la machine qui a WAMP, son IP (ex. 192.168.1.20) sur les autres.</summary>
+    public string Serveur { get; }
+
+    /// <summary>L'employé connecté sur CETTE machine (pour le journal d'activité).</summary>
+    public int? UtilisateurId { get; set; }
+
+    public BaseDeDonnees(string serveur)
     {
-        Chemin = chemin;
-        Directory.CreateDirectory(Path.GetDirectoryName(chemin)!);
-        using var c = Ouvrir();
-        Executer(c, Schema);
+        Serveur = string.IsNullOrWhiteSpace(serveur) ? "localhost" : serveur.Trim();
+        // 1) Créer la base si elle n'existe pas encore, 2) créer les tables.
+        using (var c = new MySqlConnection(Chaine(avecBase: false)))
+        {
+            c.Open();
+            Executer(c, $"CREATE DATABASE IF NOT EXISTS {NomBase} CHARACTER SET utf8mb4 COLLATE utf8mb4_unicode_ci");
+        }
+        using var c2 = Ouvrir();
+        Executer(c2, Schema);
     }
 
-    /// <summary>Emplacement par défaut : %AppData%\TransGest\transgest.db</summary>
-    public static string CheminParDefaut() =>
-        Path.Combine(Environment.GetFolderPath(Environment.SpecialFolder.ApplicationData), "TransGest", "transgest.db");
+    private string Chaine(bool avecBase) =>
+        $"Server={Serveur};Port=3306;User ID={Utilisateur};Password={MotDePasse};" +
+        (avecBase ? $"Database={NomBase};" : "") + "Connection Timeout=5;";
 
-    public SqliteConnection Ouvrir()
+    public MySqlConnection Ouvrir()
     {
-        var c = new SqliteConnection($"Data Source={Chemin}");
+        var c = new MySqlConnection(Chaine(avecBase: true));
         c.Open();
-        Executer(c, "PRAGMA foreign_keys = ON;");
         return c;
     }
 
@@ -34,7 +47,7 @@ public sealed class BaseDeDonnees
     // Petits outils utilisés par tous les dépôts
     // ------------------------------------------------------------------
 
-    public static SqliteCommand Commande(SqliteConnection c, string sql, params (string nom, object? valeur)[] parametres)
+    public static MySqlCommand Commande(MySqlConnection c, string sql, params (string nom, object? valeur)[] parametres)
     {
         var cmd = c.CreateCommand();
         cmd.CommandText = sql;
@@ -42,51 +55,70 @@ public sealed class BaseDeDonnees
         return cmd;
     }
 
-    public static int Executer(SqliteConnection c, string sql, params (string nom, object? valeur)[] parametres)
+    public static int Executer(MySqlConnection c, string sql, params (string nom, object? valeur)[] parametres)
     {
         using var cmd = Commande(c, sql, parametres);
         return cmd.ExecuteNonQuery();
     }
 
-    public static long Compter(SqliteConnection c, string sql, params (string nom, object? valeur)[] parametres)
+    public static long Compter(MySqlConnection c, string sql, params (string nom, object? valeur)[] parametres)
     {
         using var cmd = Commande(c, sql, parametres);
         return Convert.ToInt64(cmd.ExecuteScalar() ?? 0L);
     }
 
-    public static long DernierId(SqliteConnection c) => Compter(c, "SELECT last_insert_rowid()");
+    public static long DernierId(MySqlConnection c) => Compter(c, "SELECT LAST_INSERT_ID()");
+
+    // >>> FONCTIONNALITE : JOURNAL D'ACTIVITÉ (ce que l'admin voit en direct depuis sa machine)
+    /// <summary>Note une action dans la table Activites. Toutes les machines écrivent dans la même table.</summary>
+    public void Journaliser(MySqlConnection c, string action) =>
+        Executer(c, "INSERT INTO Activites (DateHeure, EmployeId, Poste, Action) VALUES (NOW(), @e, @p, @a)",
+            ("@e", UtilisateurId), ("@p", Environment.MachineName), ("@a", action));
 
     private const string Schema = """
         CREATE TABLE IF NOT EXISTS Agences (
-            Id INTEGER PRIMARY KEY AUTOINCREMENT, Nom TEXT NOT NULL, Ville TEXT NOT NULL, Code TEXT NOT NULL UNIQUE);
+            Id INT AUTO_INCREMENT PRIMARY KEY, Nom VARCHAR(100) NOT NULL, Ville VARCHAR(100) NOT NULL,
+            Code VARCHAR(3) NOT NULL UNIQUE);
         CREATE TABLE IF NOT EXISTS Lignes (
-            Id INTEGER PRIMARY KEY AUTOINCREMENT,
-            AgenceDepartId INTEGER NOT NULL REFERENCES Agences(Id), AgenceArriveeId INTEGER NOT NULL REFERENCES Agences(Id),
-            PrixStandard REAL NOT NULL, PrixVip REAL NOT NULL, DureeMinutes INTEGER NOT NULL);
+            Id INT AUTO_INCREMENT PRIMARY KEY,
+            AgenceDepartId INT NOT NULL, AgenceArriveeId INT NOT NULL,
+            PrixStandard DECIMAL(10,0) NOT NULL, PrixVip DECIMAL(10,0) NOT NULL, DureeMinutes INT NOT NULL,
+            FOREIGN KEY (AgenceDepartId) REFERENCES Agences(Id), FOREIGN KEY (AgenceArriveeId) REFERENCES Agences(Id));
         CREATE TABLE IF NOT EXISTS Employes (
-            Id INTEGER PRIMARY KEY AUTOINCREMENT, Nom TEXT NOT NULL, Telephone TEXT, Login TEXT NOT NULL UNIQUE,
-            MotDePasseHash TEXT NOT NULL, Role INTEGER NOT NULL, AgenceId INTEGER REFERENCES Agences(Id), Actif INTEGER NOT NULL DEFAULT 1);
+            Id INT AUTO_INCREMENT PRIMARY KEY, Nom VARCHAR(100) NOT NULL, Telephone VARCHAR(20),
+            Login VARCHAR(50) NOT NULL UNIQUE, MotDePasseHash VARCHAR(200) NOT NULL, Role INT NOT NULL,
+            AgenceId INT NULL, Actif INT NOT NULL DEFAULT 1,
+            FOREIGN KEY (AgenceId) REFERENCES Agences(Id));
         CREATE TABLE IF NOT EXISTS Vehicules (
-            Id INTEGER PRIMARY KEY AUTOINCREMENT, Immatriculation TEXT NOT NULL UNIQUE, Modele TEXT NOT NULL,
-            Classe INTEGER NOT NULL, Capacite INTEGER NOT NULL, AgenceId INTEGER NOT NULL REFERENCES Agences(Id));
+            Id INT AUTO_INCREMENT PRIMARY KEY, Immatriculation VARCHAR(20) NOT NULL UNIQUE, Modele VARCHAR(100) NOT NULL,
+            Classe INT NOT NULL, Capacite INT NOT NULL, AgenceId INT NOT NULL,
+            FOREIGN KEY (AgenceId) REFERENCES Agences(Id));
         CREATE TABLE IF NOT EXISTS Chauffeurs (
-            Id INTEGER PRIMARY KEY AUTOINCREMENT, Nom TEXT NOT NULL, Telephone TEXT, NumeroPermis TEXT NOT NULL,
-            AgenceId INTEGER NOT NULL REFERENCES Agences(Id));
+            Id INT AUTO_INCREMENT PRIMARY KEY, Nom VARCHAR(100) NOT NULL, Telephone VARCHAR(20),
+            NumeroPermis VARCHAR(30) NOT NULL, AgenceId INT NOT NULL,
+            FOREIGN KEY (AgenceId) REFERENCES Agences(Id));
         CREATE TABLE IF NOT EXISTS Departs (
-            Id INTEGER PRIMARY KEY AUTOINCREMENT, LigneId INTEGER NOT NULL REFERENCES Lignes(Id),
-            VehiculeId INTEGER NOT NULL REFERENCES Vehicules(Id), ChauffeurId INTEGER NOT NULL REFERENCES Chauffeurs(Id),
-            DateHeure TEXT NOT NULL, Statut INTEGER NOT NULL DEFAULT 0);
+            Id INT AUTO_INCREMENT PRIMARY KEY, LigneId INT NOT NULL, VehiculeId INT NOT NULL, ChauffeurId INT NOT NULL,
+            DateHeure DATETIME NOT NULL, Statut INT NOT NULL DEFAULT 0,
+            FOREIGN KEY (LigneId) REFERENCES Lignes(Id), FOREIGN KEY (VehiculeId) REFERENCES Vehicules(Id),
+            FOREIGN KEY (ChauffeurId) REFERENCES Chauffeurs(Id));
         CREATE TABLE IF NOT EXISTS Clients (
-            Id INTEGER PRIMARY KEY AUTOINCREMENT, Nom TEXT NOT NULL, Telephone TEXT, NumeroCni TEXT);
+            Id INT AUTO_INCREMENT PRIMARY KEY, Nom VARCHAR(100) NOT NULL, Telephone VARCHAR(20), NumeroCni VARCHAR(30));
         CREATE TABLE IF NOT EXISTS Reservations (
-            Id INTEGER PRIMARY KEY AUTOINCREMENT, DepartId INTEGER NOT NULL REFERENCES Departs(Id),
-            ClientId INTEGER NOT NULL REFERENCES Clients(Id), NumeroSiege INTEGER NOT NULL, Montant REAL NOT NULL,
-            VendeurId INTEGER REFERENCES Employes(Id), CreeeLe TEXT NOT NULL, Statut INTEGER NOT NULL DEFAULT 0);
+            Id INT AUTO_INCREMENT PRIMARY KEY, DepartId INT NOT NULL, ClientId INT NOT NULL, NumeroSiege INT NOT NULL,
+            Montant DECIMAL(10,0) NOT NULL, VendeurId INT NULL, CreeeLe DATETIME NOT NULL, Statut INT NOT NULL DEFAULT 0,
+            FOREIGN KEY (DepartId) REFERENCES Departs(Id), FOREIGN KEY (ClientId) REFERENCES Clients(Id),
+            FOREIGN KEY (VendeurId) REFERENCES Employes(Id));
         CREATE TABLE IF NOT EXISTS Paiements (
-            Id INTEGER PRIMARY KEY AUTOINCREMENT, ReservationId INTEGER NOT NULL REFERENCES Reservations(Id),
-            Moyen TEXT NOT NULL, Montant REAL NOT NULL, Frais REAL NOT NULL, Date TEXT NOT NULL, Reference TEXT);
+            Id INT AUTO_INCREMENT PRIMARY KEY, ReservationId INT NOT NULL, Moyen VARCHAR(30) NOT NULL,
+            Montant DECIMAL(10,0) NOT NULL, Frais DECIMAL(10,0) NOT NULL, DatePaiement DATETIME NOT NULL, Reference VARCHAR(50),
+            FOREIGN KEY (ReservationId) REFERENCES Reservations(Id));
         CREATE TABLE IF NOT EXISTS Billets (
-            Id INTEGER PRIMARY KEY AUTOINCREMENT, ReservationId INTEGER NOT NULL REFERENCES Reservations(Id),
-            Numero TEXT NOT NULL UNIQUE, EmisLe TEXT NOT NULL, Statut INTEGER NOT NULL DEFAULT 0);
+            Id INT AUTO_INCREMENT PRIMARY KEY, ReservationId INT NOT NULL, Numero VARCHAR(30) NOT NULL UNIQUE,
+            EmisLe DATETIME NOT NULL, Statut INT NOT NULL DEFAULT 0,
+            FOREIGN KEY (ReservationId) REFERENCES Reservations(Id));
+        CREATE TABLE IF NOT EXISTS Activites (
+            Id INT AUTO_INCREMENT PRIMARY KEY, DateHeure DATETIME NOT NULL, EmployeId INT NULL,
+            Poste VARCHAR(100) NOT NULL, Action VARCHAR(300) NOT NULL);
         """;
 }

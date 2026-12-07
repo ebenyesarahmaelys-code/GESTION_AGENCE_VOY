@@ -6,8 +6,9 @@ namespace TransGest.Data.Depots;
 
 // =====================================================================
 // À COMPLÉTER : Louis (branche feature/crud-chauffeurs)
-// Copiez le modèle de DepotAgences.cs : mêmes vérifications, SQL avec paramètres ($x),
-// et renvoyer null si tout va bien, sinon le message d'erreur.
+// Copiez le modèle de DepotAgences.cs : mêmes vérifications, SQL avec paramètres (@x),
+// renvoyer null si tout va bien, sinon le message d'erreur,
+// et noter chaque ajout / modification / suppression avec _db.Journaliser(c, "...").
 // Règles : nom et permis obligatoires ; supprimer refusé si le chauffeur a des départs.
 // =====================================================================
 public class DepotChauffeurs : IRepository<Chauffeur>

@@ -6,8 +6,9 @@ namespace TransGest.Data.Depots;
 
 // =====================================================================
 // À COMPLÉTER : Ompiba (branche feature/crud-clients)
-// Copiez le modèle de DepotAgences.cs : mêmes vérifications, SQL avec paramètres ($x),
-// et renvoyer null si tout va bien, sinon le message d'erreur.
+// Copiez le modèle de DepotAgences.cs : mêmes vérifications, SQL avec paramètres (@x),
+// renvoyer null si tout va bien, sinon le message d'erreur,
+// et noter chaque ajout / modification / suppression avec _db.Journaliser(c, "...").
 // Règles : nom obligatoire ; numéro de CNI unique s'il est rempli.
 // À ajouter aussi : Client? TrouverParCni(string numeroCni) (utilisé au guichet et par le scan de la CNI).
 // =====================================================================
