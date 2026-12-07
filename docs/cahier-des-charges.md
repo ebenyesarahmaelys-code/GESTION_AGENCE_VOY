@@ -1,32 +1,38 @@
-Le transport interurbain par car occupe une place importante dans les
+\### Objectif général
 
-déplacements entre les grandes villes du Cameroun, notamment Yaoundé,
+Concevoir et réaliser une application de bureau permettant à une agence
 
-Douala et Bafoussam. Dans de nombreuses agences, la vente des billets, la
+de voyage interurbain de gérer l'ensemble de son activité : lignes,
 
-gestion des départs et le suivi de la caisse se font encore de manière
-
-manuelle, ce qui provoque des erreurs : un même siège vendu deux fois,
-
-des paiements mal suivis, des départs difficiles à organiser.
+véhicules, personnel, départs, réservations, paiements et billets.
 
 
 
-Le projet TransGest est une application de bureau destinée à une agence de
+\### Objectifs spécifiques
 
-voyage interurbain. Elle permet de gérer les lignes, les véhicules, les
+\- Gérer les lignes, les cars (standard et VIP), les chauffeurs et les
 
-chauffeurs, les départs, les clients, les réservations de sièges, les
+&#x20; employés de l'agence.
 
-paiements (espèces, Orange Money, MTN MoMo) et l'émission de billets.
+\- Planifier les départs en évitant qu'un car ou un chauffeur soit
 
+&#x20; affecté à deux départs à la même heure.
 
+\- Réserver un siège sur un plan du car et empêcher la vente du même
 
-Ce cahier des charges décrit les objectifs, les acteurs, les besoins et
+&#x20; siège à deux clients.
 
-les contraintes du projet. Il a été rédigé dans le cadre d'un travail de
+\- Enregistrer les paiements par Orange Money, MTN MoMo ou espèces.
 
-groupe de quatre membres, avec une répartition claire des tâches et un
+\- Émettre des billets portant un numéro unique, et conserver
 
-suivi du code sur Git.
+&#x20; l'historique des ventes.
+
+\- Permettre à l'administrateur de suivre l'activité de la caisse en
+
+&#x20; direct, depuis un autre poste du réseau.
+
+\- Offrir une interface claire, adaptée à chaque rôle (caissier, chef
+
+&#x20; d'agence, contrôleur, administrateur).
 
