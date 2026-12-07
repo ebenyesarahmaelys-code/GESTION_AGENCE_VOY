@@ -1,38 +1,26 @@
-\### Objectif général
+Le système distingue cinq acteurs. Chacun accède à des écrans propres
 
-Concevoir et réaliser une application de bureau permettant à une agence
-
-de voyage interurbain de gérer l'ensemble de son activité : lignes,
-
-véhicules, personnel, départs, réservations, paiements et billets.
+à son rôle après la connexion.
 
 
 
-\### Objectifs spécifiques
+| Acteur | Rôle dans le système |
 
-\- Gérer les lignes, les cars (standard et VIP), les chauffeurs et les
+|---|---|
 
-&#x20; employés de l'agence.
+| Caissier | Travaille au guichet : enregistre les clients, réserve les sièges, encaisse les paiements et remet les billets. |
 
-\- Planifier les départs en évitant qu'un car ou un chauffeur soit
+| Chef d'agence | Pilote l'activité : planifie les départs, suit les ventes et l'occupation des cars. |
 
-&#x20; affecté à deux départs à la même heure.
+| Contrôleur | Gère l'embarquement : vérifie les billets des passagers avant le départ. |
 
-\- Réserver un siège sur un plan du car et empêcher la vente du même
+| Administrateur | Gère les données de base (lignes, cars, chauffeurs, employés) et suit l'activité de la caisse en direct. |
 
-&#x20; siège à deux clients.
+| Client | Consulte les départs et gère ses réservations (espace en ligne, à venir). |
 
-\- Enregistrer les paiements par Orange Money, MTN MoMo ou espèces.
 
-\- Émettre des billets portant un numéro unique, et conserver
 
-&#x20; l'historique des ventes.
+Chaque employé dispose d'un identifiant et d'un mot de passe protégé
 
-\- Permettre à l'administrateur de suivre l'activité de la caisse en
-
-&#x20; direct, depuis un autre poste du réseau.
-
-\- Offrir une interface claire, adaptée à chaque rôle (caissier, chef
-
-&#x20; d'agence, contrôleur, administrateur).
+(haché) ; l'accès aux fonctions dépend de son rôle.
 
