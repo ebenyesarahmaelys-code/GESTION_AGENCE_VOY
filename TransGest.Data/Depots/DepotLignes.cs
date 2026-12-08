@@ -53,7 +53,17 @@ public class DepotLignes : IRepository<Ligne>
     }
 
     // >>> FONCTIONNALITE : MODIFIER (Update)
-    public string? Modifier(Ligne entite) => "Modifier : pas encore fait (Tracy).";
+        public string? Modifier(Ligne l)
+    {
+        string? erreur = Verifier(l);
+        if (erreur != null) return erreur;
+        using var c = _db.Ouvrir();
+        int n = Executer(c, "UPDATE Lignes SET AgenceDepartId = @d, AgenceArriveeId = @a, PrixStandard = @ps, PrixVip = @pv, DureeMinutes = @du WHERE Id = @id",
+            ("@d", l.AgenceDepartId), ("@a", l.AgenceArriveeId), ("@ps", l.PrixStandard), ("@pv", l.PrixVip), ("@du", l.DureeMinutes), ("@id", l.Id));
+        if (n == 0) return "Ligne introuvable.";
+        _db.Journaliser(c, $"Ligne modifiée (n°{l.Id})");
+        return null;
+    }
 
     // >>> FONCTIONNALITE : SUPPRIMER (Delete)
     public string? Supprimer(int id) => "Supprimer : pas encore fait (Tracy).";
