@@ -20,6 +20,7 @@ public partial class MainWindow : Window
     private void ConstruireMenu()
     {
         var u = Session.Utilisateur!;
+        Ajouter("Accueil", () => new AccueilView(u));
         if (u.PeutFaire("vendre")) Ajouter("Guichet", () => new BientotView("Guichet", "Réservation, paiement et billet (Sarah, Ompiba)."));
         if (u.PeutFaire("planifier")) Ajouter("Départs", () => new BientotView("Départs", "Créer et clôturer les départs (Louis)."));
         if (u.PeutFaire("embarquer")) Ajouter("Embarquement", () => new BientotView("Embarquement", "Contrôle des billets (bonus)."));
@@ -35,7 +36,7 @@ public partial class MainWindow : Window
             Ajouter("Clients", () => new BientotView("Clients", "CRUD des clients (Ompiba)."));
         }
         // Écran d'accueil propre au rôle
-        Ouvrir(null, u.EcranAccueil, new BientotView(u.EcranAccueil, $"Bienvenue {u.Nom}. Choisissez un menu à gauche."));
+        Ouvrir(null, "Accueil", new AccueilView(u));
     }
 
     private Button? _actif;
