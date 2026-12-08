@@ -38,3 +38,18 @@ Toutes les machines utilisent la même base MySQL. Chaque action importante est 
 L'exemple complet de CRUD à copier : `DepotAgences.cs` (données) et `AgencesView.xaml` (écran).
 
 Pour travailler en équipe : lire `GUIDE_EQUIPE.md`.
+
+## Partie de Sarah : interface, guichet, annulation/report, scan de la CNI
+
+| Fonctionnalité | Fichiers |
+|---|---|
+| Thème « Pro clair » | `TransGest.App/Styles/Theme.xaml`, `App.xaml` |
+| Connexion, menu latéral, accueil selon le rôle | `Views/LoginWindow`, `Views/MainWindow`, `Views/AccueilView` |
+| Plan du bus interactif (2+2 ou 2+1 selon le car : polymorphisme) | `Controls/PlanBus` |
+| Guichet : départ, siège, passager, paiement | `Views/GuichetView`, `Data/Depots/DepotReservations.cs` |
+| Pas de double vente : transaction + verrou du départ (`SELECT … FOR UPDATE`) | `DepotReservations.Reserver` |
+| Paiement polymorphe : `Paiement.Valider()` et `Frais()` | `DepotReservations.Payer`, `GuichetView.CreerPaiement` |
+| Annuler, reporter (choix du nouveau siège sur le plan) | `DepotReservations.Annuler / Reporter`, `Views/ReportWindow` |
+| Scan de la CNI : webcam ou photo, OCR de Windows, la saisie manuelle reste possible | `Views/ScanCniWindow`, `Services/ScanCni.cs`, `TransGest.Core/Services/LecteurCni.cs` |
+| Données de démonstration (comptes `caissier`, `chef`, `controleur`, mot de passe `demo`) | `TransGest.Data/Demonstration.cs` |
+
