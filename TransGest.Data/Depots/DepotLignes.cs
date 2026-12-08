@@ -32,4 +32,18 @@ public class DepotLignes : IRepository<Ligne>
 
     // >>> FONCTIONNALITE : SUPPRIMER (Delete)
     public string? Supprimer(int id) => "Supprimer : pas encore fait (Tracy).";
+
+
+    // ------------------------------------------------------------------
+    // Règles de validation d'une ligne (renvoie null si tout est correct)
+    private static string? Verifier(Ligne l)
+    {
+        if (l.AgenceDepartId <= 0) return "L'agence de départ est obligatoire.";
+        if (l.AgenceArriveeId <= 0) return "L'agence d'arrivée est obligatoire.";
+        if (l.AgenceDepartId == l.AgenceArriveeId) return "L'agence de départ doit être différente de l'agence d'arrivée.";
+        if (l.PrixStandard <= 0) return "Le prix standard doit être supérieur à 0.";
+        if (l.PrixVip <= 0) return "Le prix VIP doit être supérieur à 0.";
+        if (l.DureeMinutes <= 0) return "La durée doit être supérieure à 0 minute.";
+        return null;
+    }
 }
