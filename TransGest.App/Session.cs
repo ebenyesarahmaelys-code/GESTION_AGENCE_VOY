@@ -1,4 +1,3 @@
-using System.IO;
 using TransGest.Core.Modeles.Personnes;
 using TransGest.Data;
 using TransGest.Data.Depots;
@@ -56,5 +55,6 @@ public static class Session
         Reservations = new DepotReservations(db);
         Billets = new DepotBillets(db);
         Activites = new DepotActivites(db);
+        Demonstration.Remplir(db);   // base vide : quelques données pour tester le guichet tout de suite
     }
 }
