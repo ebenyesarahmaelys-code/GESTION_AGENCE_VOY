@@ -28,7 +28,13 @@ public class DepotLignes : IRepository<Ligne>
     }
 
     // >>> FONCTIONNALITE : TROUVER (Read)
-    public Ligne? Trouver(int id) => null; // TODO Tracy
+        public Ligne? Trouver(int id)
+    {
+        using var c = _db.Ouvrir();
+        using var cmd = Commande(c, SelectLignes + "WHERE l.Id = @id", ("@id", id));
+        using var r = cmd.ExecuteReader();
+        return r.Read() ? Lire(r) : null;
+    }
 
     // >>> FONCTIONNALITE : AJOUTER (Create)
     public string? Ajouter(Ligne entite) => "Ajouter : pas encore fait (Tracy).";
