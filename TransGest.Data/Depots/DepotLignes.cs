@@ -17,6 +17,7 @@ public class DepotLignes : IRepository<Ligne>
         "JOIN Agences aa ON aa.Id = l.AgenceArriveeId ";
 
     // >>> FONCTIONNALITE : LISTER (Read)
+    /// <summary>Renvoie toutes les lignes, avec la ville de départ et la ville d'arrivée.</summary>
     public List<Ligne> Lister()
     {
         using var c = _db.Ouvrir();
@@ -28,7 +29,8 @@ public class DepotLignes : IRepository<Ligne>
     }
 
     // >>> FONCTIONNALITE : TROUVER (Read)
-        public Ligne? Trouver(int id)
+    /// <summary>Cherche une ligne par son numéro ; renvoie null si elle n'existe pas.</summary>
+    public Ligne? Trouver(int id)
     {
         using var c = _db.Ouvrir();
         using var cmd = Commande(c, SelectLignes + "WHERE l.Id = @id", ("@id", id));
@@ -37,12 +39,13 @@ public class DepotLignes : IRepository<Ligne>
     }
 
     // >>> FONCTIONNALITE : AJOUTER (Create)
-        public string? Ajouter(Ligne l)
+    /// <summary>Ajoute une ligne après vérification. Renvoie null si tout va bien, sinon le message d'erreur.</summary>
+    public string? Ajouter(Ligne l)
     {
         string? erreur = Verifier(l);
         if (erreur != null) return erreur;
         using var c = _db.Ouvrir();
-                if (Compter(c, "SELECT COUNT(*) FROM Lignes WHERE AgenceDepartId = @d AND AgenceArriveeId = @a",
+        if (Compter(c, "SELECT COUNT(*) FROM Lignes WHERE AgenceDepartId = @d AND AgenceArriveeId = @a",
             ("@d", l.AgenceDepartId), ("@a", l.AgenceArriveeId)) > 0)
             return "Cette ligne existe déjà.";
         Executer(c, "INSERT INTO Lignes (AgenceDepartId, AgenceArriveeId, PrixStandard, PrixVip, DureeMinutes) VALUES (@d, @a, @ps, @pv, @du)",
@@ -53,12 +56,13 @@ public class DepotLignes : IRepository<Ligne>
     }
 
     // >>> FONCTIONNALITE : MODIFIER (Update)
-        public string? Modifier(Ligne l)
+    /// <summary>Modifie une ligne existante, sans créer de doublon. Renvoie null si tout va bien, sinon le message d'erreur.</summary>
+    public string? Modifier(Ligne l)
     {
         string? erreur = Verifier(l);
         if (erreur != null) return erreur;
         using var c = _db.Ouvrir();
-                if (Compter(c, "SELECT COUNT(*) FROM Lignes WHERE AgenceDepartId = @d AND AgenceArriveeId = @a AND Id <> @id",
+        if (Compter(c, "SELECT COUNT(*) FROM Lignes WHERE AgenceDepartId = @d AND AgenceArriveeId = @a AND Id <> @id",
             ("@d", l.AgenceDepartId), ("@a", l.AgenceArriveeId), ("@id", l.Id)) > 0)
             return "Cette ligne existe déjà.";
         int n = Executer(c, "UPDATE Lignes SET AgenceDepartId = @d, AgenceArriveeId = @a, PrixStandard = @ps, PrixVip = @pv, DureeMinutes = @du WHERE Id = @id",
@@ -69,7 +73,8 @@ public class DepotLignes : IRepository<Ligne>
     }
 
     // >>> FONCTIONNALITE : SUPPRIMER (Delete)
-        public string? Supprimer(int id)
+    /// <summary>Supprime une ligne, sauf si elle a des départs. Renvoie null si tout va bien, sinon le message d'erreur.</summary>
+    public string? Supprimer(int id)
     {
         using var c = _db.Ouvrir();
         if (Compter(c, "SELECT COUNT(*) FROM Departs WHERE LigneId = @id", ("@id", id)) > 0)
