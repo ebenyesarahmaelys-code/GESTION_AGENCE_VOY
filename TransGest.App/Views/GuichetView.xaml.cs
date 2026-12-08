@@ -182,6 +182,16 @@ public partial class GuichetView : UserControl, IFermable
         MettreAJourResume();
     }
 
+    // >>> FONCTIONNALITE : SCAN DE LA CNI au guichet (la saisie manuelle reste toujours possible)
+    private void OnScanCni(object sender, RoutedEventArgs e)
+    {
+        var fenetre = ScanCniWindow.Creer();
+        if (fenetre.ShowDialog() != true) return;
+        if (fenetre.NomLu != "") TxtNom.Text = fenetre.NomLu;
+        if (fenetre.CniLue != "") TxtCni.Text = fenetre.CniLue;
+        Message("CNI lue : vérifiez le nom et le numéro, puis complétez le téléphone.", true);
+    }
+
     private void Message(string texte, bool ok)
     {
         TxtMessage.Text = texte;
