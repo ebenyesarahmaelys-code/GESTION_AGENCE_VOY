@@ -58,7 +58,7 @@ public partial class GuichetView : UserControl, IFermable
     private void RedessinerPlan()
     {
         TxtAucunDepart.Visibility = _depart == null ? Visibility.Visible : Visibility.Collapsed;
-        if (_depart == null) { Plan.Vider(); return; }
+        if (_depart == null) { Plan.Vider(); ListeReservations.ItemsSource = null; return; }
         var occupes = Session.Reservations.SiegesOccupes(_depart.Id);
         if (_siege is int s && occupes.Contains(s))
         {
@@ -67,6 +67,46 @@ public partial class GuichetView : UserControl, IFermable
             MettreAJourResume();
         }
         Plan.Afficher(_depart.Vehicule, occupes, _siege);
+        ChargerReservations();
+    }
+
+    // ------------------------------------------------------------------
+    // Annuler / reporter (feature/annulation-report)
+    // ------------------------------------------------------------------
+    private void ChargerReservations()
+    {
+        int? garde = (ListeReservations.SelectedItem as ReservationGuichet)?.Id;
+        ListeReservations.ItemsSource = _depart == null ? null : Session.Reservations.DuDepart(_depart.Id);
+        ListeReservations.SelectedItem = ListeReservations.Items.OfType<ReservationGuichet>().FirstOrDefault(r => r.Id == garde);
+    }
+
+    private ReservationGuichet? ReservationChoisie()
+    {
+        if (ListeReservations.SelectedItem is ReservationGuichet r && r.Active) return r;
+        Message("Choisissez une réservation active dans la liste « Réservations de ce départ ».", false);
+        return null;
+    }
+
+    // >>> FONCTIONNALITE : ANNULER UNE RÉSERVATION (avec confirmation)
+    private void OnAnnulerReservation(object sender, RoutedEventArgs e)
+    {
+        if (ReservationChoisie() is not ReservationGuichet r) return;
+        if (MessageBox.Show($"Annuler la réservation de {r.Client} (siège {r.Siege:00}) ?", "TransGest", MessageBoxButton.YesNo, MessageBoxImage.Question) != MessageBoxResult.Yes) return;
+        string? erreur = Session.Reservations.Annuler(r.Id);
+        Message(erreur ?? $"Réservation annulée : le siège {r.Siege:00} est de nouveau libre.", erreur == null);
+        ChargerDeparts();
+        RedessinerPlan();
+    }
+
+    // >>> FONCTIONNALITE : REPORTER UNE RÉSERVATION
+    private void OnReporterReservation(object sender, RoutedEventArgs e)
+    {
+        if (ReservationChoisie() is not ReservationGuichet r || _depart == null) return;
+        var fenetre = new ReportWindow(r, _depart) { Owner = Window.GetWindow(this) };
+        if (fenetre.ShowDialog() != true) return;
+        Message($"Réservation de {r.Client} reportée.", true);
+        ChargerDeparts();
+        RedessinerPlan();
     }
 
     private void OnSiege(int numero)

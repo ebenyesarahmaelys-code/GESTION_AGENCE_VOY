@@ -20,6 +20,25 @@
                     <Button DockPanel.Dock="Right" Content="›" Style="{StaticResource BoutonContour}" Width="36" Height="36" Click="OnJourSuivant" />
                     <TextBlock x:Name="TxtJour" FontWeight="SemiBold" Foreground="{StaticResource Texte}" HorizontalAlignment="Center" VerticalAlignment="Center" />
                 </DockPanel>
+                <!-- Réservations du départ choisi : annuler ou reporter (feature/annulation-report) -->
+                <StackPanel DockPanel.Dock="Bottom" Margin="0,12,0,0">
+                    <TextBlock Text="RÉSERVATIONS DE CE DÉPART" Style="{StaticResource Etiquette}" />
+                    <ListBox x:Name="ListeReservations" Height="170" BorderBrush="{StaticResource Bordure}" BorderThickness="1"
+                             ScrollViewer.HorizontalScrollBarVisibility="Disabled">
+                        <ListBox.ItemTemplate>
+                            <DataTemplate>
+                                <StackPanel Margin="2,4">
+                                    <TextBlock Text="{Binding Libelle}" FontWeight="SemiBold" Foreground="{StaticResource Texte}" />
+                                    <TextBlock Text="{Binding Details}" FontSize="11" Foreground="{StaticResource Discret}" />
+                                </StackPanel>
+                            </DataTemplate>
+                        </ListBox.ItemTemplate>
+                    </ListBox>
+                    <UniformGrid Columns="2" Margin="0,8,0,0">
+                        <Button Content="Annuler" Style="{StaticResource BoutonContour}" Height="36" Margin="0,0,4,0" Click="OnAnnulerReservation" />
+                        <Button Content="Reporter" Style="{StaticResource BoutonContour}" Height="36" Margin="4,0,0,0" Click="OnReporterReservation" />
+                    </UniformGrid>
+                </StackPanel>
                 <ListBox x:Name="ListeDeparts" BorderThickness="0" Background="Transparent" SelectionChanged="OnDepart"
                          ScrollViewer.HorizontalScrollBarVisibility="Disabled">
                     <ListBox.ItemTemplate>
