@@ -4,6 +4,14 @@ using static TransGest.Data.BaseDeDonnees;
 
 namespace TransGest.Data.Depots;
 
+/// <summary>Une réservation d'un départ, telle que le guichet la liste (pour annuler ou reporter).</summary>
+public record ReservationGuichet(int Id, int Siege, string Client, string Telephone, decimal Montant, StatutReservation Statut)
+{
+    public string Libelle => $"Siège {Siege:00} · {Client}";
+    public string Details => $"{Telephone} · {Montant:N0} FCFA · {Statut}";
+    public bool Active => Statut is StatutReservation.EnAttente or StatutReservation.Payee;
+}
+
 /// <summary>Un départ tel que le guichet l'affiche : trajet, car (Standard ou VIP), prix et places occupées.</summary>
 public record DepartGuichet(int Id, DateTime DateHeure, string Trajet, int LigneId, Vehicule Vehicule, decimal PrixStandard, decimal PrixVip, int Occupes)
 {
@@ -174,9 +182,75 @@ public class DepotReservations
             ("@a", (int)StatutReservation.Annulee), ("@r", reservationId), ("@e", (int)StatutReservation.EnAttente));
     }
 
-    // >>> FONCTIONNALITE : ANNULER une réservation
-    public string? Annuler(int reservationId) => "Annuler : pas encore fait (Sarah).";
+    // >>> FONCTIONNALITE : RÉSERVATIONS D'UN DÉPART (liste du guichet)
+    public List<ReservationGuichet> DuDepart(int departId)
+    {
+        using var c = _db.Ouvrir();
+        using var cmd = Commande(c, """
+            SELECT r.Id, r.NumeroSiege, cl.Nom, IFNULL(cl.Telephone, ''), r.Montant, r.Statut
+            FROM Reservations r JOIN Clients cl ON cl.Id = r.ClientId
+            WHERE r.DepartId = @d ORDER BY r.NumeroSiege
+            """, ("@d", departId));
+        using var r = cmd.ExecuteReader();
+        var liste = new List<ReservationGuichet>();
+        while (r.Read())
+            liste.Add(new ReservationGuichet(Convert.ToInt32(r.GetValue(0)), Convert.ToInt32(r.GetValue(1)), r.GetString(2), r.GetString(3),
+                Convert.ToDecimal(r.GetValue(4)), (StatutReservation)Convert.ToInt32(r.GetValue(5))));
+        return liste;
+    }
 
-    // >>> FONCTIONNALITE : REPORTER une réservation sur un autre départ
-    public string? Reporter(int reservationId, int nouveauDepartId, int nouveauSiege) => "Reporter : pas encore fait (Sarah).";
+    // >>> FONCTIONNALITE : ANNULER une réservation
+    // Le siège redevient libre (il n'est compté que pour les réservations en attente ou payées) et le billet est annulé.
+    public string? Annuler(int reservationId)
+    {
+        using var c = _db.Ouvrir();
+        using var tx = c.BeginTransaction();
+        long active = Requete(c, tx, "SELECT COUNT(*) FROM Reservations WHERE Id = @r AND Statut IN (0, 1) FOR UPDATE", ("@r", reservationId));
+        if (active == 0) return "Cette réservation est déjà annulée ou reportée.";
+        Ecrire(c, tx, "UPDATE Reservations SET Statut = @s WHERE Id = @r", ("@s", (int)StatutReservation.Annulee), ("@r", reservationId));
+        Ecrire(c, tx, "UPDATE Billets SET Statut = @s WHERE ReservationId = @r", ("@s", (int)StatutBillet.Annule), ("@r", reservationId));
+        JournaliserDans(c, tx, $"Réservation n°{reservationId} annulée : le siège est libéré");
+        tx.Commit();
+        return null;
+    }
+
+    // >>> FONCTIONNALITE : REPORTER une réservation sur un autre départ (même ligne, autre date ou autre heure)
+    // Le nouveau départ est verrouillé pendant la vérification du siège, comme pour une vente.
+    public string? Reporter(int reservationId, int nouveauDepartId, int nouveauSiege)
+    {
+        using var c = _db.Ouvrir();
+        using var tx = c.BeginTransaction();
+
+        long ligneActuelle = Requete(c, tx, """
+            SELECT IFNULL(MAX(d.LigneId), 0) FROM Reservations r JOIN Departs d ON d.Id = r.DepartId
+            WHERE r.Id = @r AND r.Statut IN (0, 1)
+            """, ("@r", reservationId));
+        if (ligneActuelle == 0) return "Cette réservation ne peut plus être reportée (annulée ou déjà reportée).";
+
+        long ligneNouvelle = Requete(c, tx, "SELECT IFNULL(MAX(LigneId), 0) FROM Departs WHERE Id = @d AND Statut = 0 AND DateHeure > NOW() FOR UPDATE",
+            ("@d", nouveauDepartId));
+        if (ligneNouvelle == 0) return "Le nouveau départ n'est pas en vente.";
+        if (ligneNouvelle != ligneActuelle) return "Le report se fait sur la même ligne (même trajet), à une autre date ou une autre heure.";
+
+        long capacite = Requete(c, tx, "SELECT v.Capacite FROM Departs d JOIN Vehicules v ON v.Id = d.VehiculeId WHERE d.Id = @d", ("@d", nouveauDepartId));
+        if (nouveauSiege < 1 || nouveauSiege > capacite) return $"Le siège {nouveauSiege} n'existe pas dans ce car ({capacite} places).";
+        if (Requete(c, tx, $"SELECT COUNT(*) FROM Reservations r WHERE r.DepartId = @d AND r.NumeroSiege = @s AND {Occupee}",
+                ("@d", nouveauDepartId), ("@s", nouveauSiege)) > 0)
+            return $"Le siège {nouveauSiege} est déjà pris sur ce départ.";
+
+        Ecrire(c, tx, "UPDATE Reservations SET DepartId = @d, NumeroSiege = @s WHERE Id = @r",
+            ("@d", nouveauDepartId), ("@s", nouveauSiege), ("@r", reservationId));
+        JournaliserDans(c, tx, $"Réservation n°{reservationId} reportée sur le départ n°{nouveauDepartId}, siège {nouveauSiege}");
+        tx.Commit();
+        return null;
+    }
+
+    /// <summary>Les autres départs en vente de la même ligne (pour proposer un report).</summary>
+    public List<DepartGuichet> DepartsPourReport(int ligneId, int departActuel)
+    {
+        var liste = new List<DepartGuichet>();
+        for (int j = 0; j <= 14; j++)
+            liste.AddRange(DepartsEnVente(DateTime.Today.AddDays(j)).Where(d => d.LigneId == ligneId && d.Id != departActuel && d.DateHeure > DateTime.Now && d.Restantes > 0));
+        return liste;
+    }
 }
