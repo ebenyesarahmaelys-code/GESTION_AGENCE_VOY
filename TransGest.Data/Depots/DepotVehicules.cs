@@ -49,8 +49,20 @@ public class DepotVehicules : IRepository<Vehicule>
         return null;
     }
 
-    // >>> FONCTIONNALITE : MODIFIER (Update)
-    public string? Modifier(Vehicule entite) => "Modifier : pas encore fait (Louis).";
+    // >>> FONCTIONNALITE : MODIFIER UN CAR (Update)
+    public string? Modifier(Vehicule v)
+    {
+        string? erreur = Verifier(v);
+        if (erreur != null) return erreur;
+        string plaque = v.Immatriculation.Trim().ToUpperInvariant();
+        using var c = _db.Ouvrir();
+        if (Compter(c, "SELECT COUNT(*) FROM Vehicules WHERE Immatriculation = @i AND Id <> @id", ("@i", plaque), ("@id", v.Id)) > 0) return $"L'immatriculation {plaque} existe déjà.";
+        int n = Executer(c, "UPDATE Vehicules SET Immatriculation = @i, Modele = @m, Classe = @cl, Capacite = @ca, AgenceId = @a WHERE Id = @id",
+            ("@i", plaque), ("@m", v.Modele.Trim()), ("@cl", (int)v.Classe), ("@ca", v.Capacite), ("@a", v.AgenceId), ("@id", v.Id));
+        if (n == 0) return "Car introuvable.";
+        _db.Journaliser(c, $"Car modifié : {plaque} ({v.Classe})");
+        return null;
+    }
 
     // >>> FONCTIONNALITE : SUPPRIMER (Delete)
     public string? Supprimer(int id) => "Supprimer : pas encore fait (Louis).";
