@@ -58,6 +58,9 @@ public class DepotLignes : IRepository<Ligne>
         string? erreur = Verifier(l);
         if (erreur != null) return erreur;
         using var c = _db.Ouvrir();
+                if (Compter(c, "SELECT COUNT(*) FROM Lignes WHERE AgenceDepartId = @d AND AgenceArriveeId = @a AND Id <> @id",
+            ("@d", l.AgenceDepartId), ("@a", l.AgenceArriveeId), ("@id", l.Id)) > 0)
+            return "Cette ligne existe déjà.";
         int n = Executer(c, "UPDATE Lignes SET AgenceDepartId = @d, AgenceArriveeId = @a, PrixStandard = @ps, PrixVip = @pv, DureeMinutes = @du WHERE Id = @id",
             ("@d", l.AgenceDepartId), ("@a", l.AgenceArriveeId), ("@ps", l.PrixStandard), ("@pv", l.PrixVip), ("@du", l.DureeMinutes), ("@id", l.Id));
         if (n == 0) return "Ligne introuvable.";
