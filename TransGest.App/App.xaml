@@ -3,22 +3,11 @@
              xmlns:x="http://schemas.microsoft.com/winfx/2006/xaml"
              ShutdownMode="OnExplicitShutdown">
     <Application.Resources>
-        <!-- Style commun : sobre, à améliorer dans feature/interface -->
-        <SolidColorBrush x:Key="Fond" Color="#F5F5F3" />
-        <SolidColorBrush x:Key="Texte" Color="#1C1C1C" />
-        <SolidColorBrush x:Key="Accent" Color="#1F4E79" />
-        <Style TargetType="Button">
-            <Setter Property="Padding" Value="14,6" />
-            <Setter Property="Margin" Value="0,0,8,0" />
-            <Setter Property="Cursor" Value="Hand" />
-        </Style>
-        <Style TargetType="TextBox">
-            <Setter Property="Padding" Value="6,4" />
-            <Setter Property="Margin" Value="0,2,0,10" />
-        </Style>
-        <Style TargetType="PasswordBox">
-            <Setter Property="Padding" Value="6,4" />
-            <Setter Property="Margin" Value="0,2,0,10" />
-        </Style>
+        <ResourceDictionary>
+            <!-- Le thème de l'application : couleurs, boutons, champs, cartes (Styles/Theme.xaml) -->
+            <ResourceDictionary.MergedDictionaries>
+                <ResourceDictionary Source="Styles/Theme.xaml" />
+            </ResourceDictionary.MergedDictionaries>
+        </ResourceDictionary>
     </Application.Resources>
 </Application>
