@@ -4,24 +4,12 @@ using static TransGest.Data.BaseDeDonnees;
 
 namespace TransGest.Data.Depots;
 
-// =====================================================================
-// À COMPLÉTER : Tracy (branche feature/crud-lignes)
-// Copiez le modèle de DepotAgences.cs : mêmes vérifications, SQL avec paramètres (@x),
-// renvoyer null si tout va bien, sinon le message d'erreur,
-// et noter chaque ajout / modification / suppression avec _db.Journaliser(c, "...").
-// Règles : agence de départ différente de l'arrivée ; prix > 0 ; durée > 0.
-// Lister : faire une jointure avec Agences pour remplir VilleDepart et VilleArrivee.
-// Supprimer : refuser si la ligne a des départs.
-// =====================================================================
 public class DepotLignes : IRepository<Ligne>
 {
     private readonly BaseDeDonnees _db;
     public DepotLignes(BaseDeDonnees db) => _db = db;
 
-    // >>> FONCTIONNALITE : LISTER (Read)
-    public List<Ligne> Lister() => new(); // TODO Tracy
-
-        // Requête commune : on joint Agences deux fois pour obtenir la ville de départ et la ville d'arrivée.
+    // Requête commune : on joint Agences deux fois pour obtenir la ville de départ et la ville d'arrivée.
     private const string SelectLignes =
         "SELECT l.Id, l.AgenceDepartId, l.AgenceArriveeId, ad.Ville, aa.Ville, l.DureeMinutes, l.PrixStandard, l.PrixVip " +
         "FROM Lignes l " +
@@ -38,6 +26,10 @@ public class DepotLignes : IRepository<Ligne>
         while (r.Read()) liste.Add(Lire(r));
         return liste;
     }
+
+    // >>> FONCTIONNALITE : TROUVER (Read)
+    public Ligne? Trouver(int id) => null; // TODO Tracy
+
     // >>> FONCTIONNALITE : AJOUTER (Create)
     public string? Ajouter(Ligne entite) => "Ajouter : pas encore fait (Tracy).";
 
@@ -46,7 +38,6 @@ public class DepotLignes : IRepository<Ligne>
 
     // >>> FONCTIONNALITE : SUPPRIMER (Delete)
     public string? Supprimer(int id) => "Supprimer : pas encore fait (Tracy).";
-
 
     // ------------------------------------------------------------------
     // Règles de validation d'une ligne (renvoie null si tout est correct)
@@ -61,7 +52,6 @@ public class DepotLignes : IRepository<Ligne>
         return null;
     }
 
-    
     // Transforme une ligne du résultat SQL en objet Ligne.
     // Ordre des colonnes du SELECT : 0 Id, 1 AgenceDepartId, 2 AgenceArriveeId,
     // 3 VilleDepart, 4 VilleArrivee, 5 DureeMinutes, 6 PrixStandard, 7 PrixVip
