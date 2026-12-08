@@ -68,7 +68,79 @@ public class DepotReservations
     }
 
     // >>> FONCTIONNALITE : RÉSERVER un siège (refuser s'il est déjà pris, dans une transaction)
-    public string? Reserver(Reservation r) => "Réserver : pas encore fait (Sarah).";
+    // Le départ est VERROUILLÉ (SELECT … FOR UPDATE) pendant la vérification : si deux caisses cliquent
+    // le même siège au même moment, la seconde attend, voit le siège pris et reçoit un refus.
+    // Renvoie l'erreur (ou null) et le numéro de la réservation créée (en attente de paiement).
+    public (string? Erreur, int ReservationId) Reserver(int departId, int siege, string nom, string telephone, string cni, int? vendeurId)
+    {
+        nom = nom.Trim(); telephone = telephone.Replace(" ", "").Trim(); cni = cni.Trim().ToUpperInvariant();
+        if (nom == "") return ("Le nom du passager est obligatoire.", 0);
+        if (telephone.Length < 9 || !telephone.All(char.IsDigit)) return ("Le téléphone doit contenir au moins 9 chiffres.", 0);
+
+        using var c = _db.Ouvrir();
+        using var tx = c.BeginTransaction();
+        using (var verrou = Commande(c, """
+            SELECT d.Statut, d.DateHeure, v.Capacite, v.Classe, l.PrixStandard, l.PrixVip
+            FROM Departs d JOIN Vehicules v ON v.Id = d.VehiculeId JOIN Lignes l ON l.Id = d.LigneId
+            WHERE d.Id = @d FOR UPDATE
+            """, ("@d", departId)))
+        {
+            verrou.Transaction = tx;
+            using var lu = verrou.ExecuteReader();
+            if (!lu.Read()) return ("Départ introuvable.", 0);
+            int statut = Convert.ToInt32(lu.GetValue(0));
+            DateTime quand = lu.GetDateTime(1);
+            int capacite = Convert.ToInt32(lu.GetValue(2));
+            var classe = (Classe)Convert.ToInt32(lu.GetValue(3));
+            decimal prix = Convert.ToDecimal(lu.GetValue(classe == Classe.Vip ? 5 : 4));
+            lu.Close();
+            if (statut != (int)StatutDepart.Ouvert || quand <= DateTime.Now) return ("Ce départ n'est plus en vente.", 0);
+            if (siege < 1 || siege > capacite) return ($"Le siège {siege} n'existe pas dans ce car.", 0);
+
+            if (Requete(c, tx, $"SELECT COUNT(*) FROM Reservations r WHERE r.DepartId = @d AND r.NumeroSiege = @s AND {Occupee}", ("@d", departId), ("@s", siege)) > 0)
+                return ($"Le siège {siege} vient d'être pris par une autre caisse. Choisissez-en un autre.", 0);
+
+            // Le client : retrouvé par sa CNI (ou son téléphone), sinon créé
+            long clientId = cni != ""
+                ? Requete(c, tx, "SELECT IFNULL(MAX(Id), 0) FROM Clients WHERE NumeroCni = @c", ("@c", cni))
+                : Requete(c, tx, "SELECT IFNULL(MAX(Id), 0) FROM Clients WHERE Telephone = @t", ("@t", telephone));
+            if (clientId == 0)
+            {
+                Ecrire(c, tx, "INSERT INTO Clients (Nom, Telephone, NumeroCni) VALUES (@n, @t, @c)", ("@n", nom), ("@t", telephone), ("@c", cni));
+                clientId = Requete(c, tx, "SELECT LAST_INSERT_ID()");
+            }
+
+            Ecrire(c, tx, """
+                INSERT INTO Reservations (DepartId, ClientId, NumeroSiege, Montant, VendeurId, CreeeLe, Statut)
+                VALUES (@d, @c, @s, @m, @v, NOW(), @st)
+                """, ("@d", departId), ("@c", clientId), ("@s", siege), ("@m", prix), ("@v", vendeurId), ("@st", (int)StatutReservation.EnAttente));
+            int id = (int)Requete(c, tx, "SELECT LAST_INSERT_ID()");
+            JournaliserDans(c, tx, $"Siège {siege} réservé (départ n°{departId}) pour {nom}");
+            tx.Commit();
+            return (null, id);
+        }
+    }
+
+    // ------------------------------------------------------------------
+    // Petits outils pour travailler DANS une transaction
+    // ------------------------------------------------------------------
+    private static long Requete(MySqlConnector.MySqlConnection c, MySqlConnector.MySqlTransaction tx, string sql, params (string, object?)[] p)
+    {
+        using var cmd = Commande(c, sql, p);
+        cmd.Transaction = tx;
+        return Convert.ToInt64(cmd.ExecuteScalar() ?? 0L);
+    }
+
+    private static int Ecrire(MySqlConnector.MySqlConnection c, MySqlConnector.MySqlTransaction tx, string sql, params (string, object?)[] p)
+    {
+        using var cmd = Commande(c, sql, p);
+        cmd.Transaction = tx;
+        return cmd.ExecuteNonQuery();
+    }
+
+    private void JournaliserDans(MySqlConnector.MySqlConnection c, MySqlConnector.MySqlTransaction tx, string action) =>
+        Ecrire(c, tx, "INSERT INTO Activites (DateHeure, EmployeId, Poste, Action) VALUES (NOW(), @e, @p, @a)",
+            ("@e", _db.UtilisateurId), ("@p", Environment.MachineName), ("@a", action));
 
     // >>> FONCTIONNALITE : PAYER une réservation
     // POLYMORPHISME : on reçoit un Paiement (Espèces, Orange Money ou MoMo) et on appelle p.Valider()
