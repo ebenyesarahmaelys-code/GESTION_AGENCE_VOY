@@ -143,9 +143,36 @@ public class DepotReservations
             ("@e", _db.UtilisateurId), ("@p", Environment.MachineName), ("@a", action));
 
     // >>> FONCTIONNALITE : PAYER une réservation
-    // POLYMORPHISME : on reçoit un Paiement (Espèces, Orange Money ou MoMo) et on appelle p.Valider()
-    // sans savoir de quel type il est.
-    public string? Payer(Paiement p) => "Payer : pas encore fait (Sarah).";
+    // POLYMORPHISME : on reçoit un Paiement (Espèces, Orange Money ou MoMo) et on appelle p.Valider() et p.Frais()
+    // sans savoir de quel type il est : chaque sous-classe a ses propres règles.
+    public string? Payer(Paiement p, string reference = "")
+    {
+        string? refus = p.Valider();
+        if (refus != null) return refus;
+
+        using var c = _db.Ouvrir();
+        using var tx = c.BeginTransaction();
+        long enAttente = Requete(c, tx, "SELECT COUNT(*) FROM Reservations WHERE Id = @r AND Statut = @s FOR UPDATE",
+            ("@r", p.ReservationId), ("@s", (int)StatutReservation.EnAttente));
+        if (enAttente == 0) return "Cette réservation n'attend pas de paiement (déjà payée ou annulée).";
+
+        Ecrire(c, tx, """
+            INSERT INTO Paiements (ReservationId, Moyen, Montant, Frais, DatePaiement, Reference)
+            VALUES (@r, @m, @mt, @f, NOW(), @ref)
+            """, ("@r", p.ReservationId), ("@m", p.Moyen), ("@mt", p.Montant), ("@f", p.Frais()), ("@ref", reference));
+        Ecrire(c, tx, "UPDATE Reservations SET Statut = @s WHERE Id = @r", ("@s", (int)StatutReservation.Payee), ("@r", p.ReservationId));
+        JournaliserDans(c, tx, $"Réservation n°{p.ReservationId} payée : {p.Libelle}");
+        tx.Commit();
+        return null;
+    }
+
+    /// <summary>Si le client ne paie pas (il part, il change d'avis), on libère tout de suite le siège.</summary>
+    public void AbandonnerPaiement(int reservationId)
+    {
+        using var c = _db.Ouvrir();
+        Executer(c, "UPDATE Reservations SET Statut = @a WHERE Id = @r AND Statut = @e",
+            ("@a", (int)StatutReservation.Annulee), ("@r", reservationId), ("@e", (int)StatutReservation.EnAttente));
+    }
 
     // >>> FONCTIONNALITE : ANNULER une réservation
     public string? Annuler(int reservationId) => "Annuler : pas encore fait (Sarah).";
