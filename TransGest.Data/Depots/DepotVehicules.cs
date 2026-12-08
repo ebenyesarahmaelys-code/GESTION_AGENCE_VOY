@@ -34,8 +34,20 @@ public class DepotVehicules : IRepository<Vehicule>
         return r.Read() ? Lire(r) : null;
     }
 
-    // >>> FONCTIONNALITE : AJOUTER (Create)
-    public string? Ajouter(Vehicule entite) => "Ajouter : pas encore fait (Louis).";
+    // >>> FONCTIONNALITE : AJOUTER UN CAR (Create)
+    public string? Ajouter(Vehicule v)
+    {
+        string? erreur = Verifier(v);
+        if (erreur != null) return erreur;
+        string plaque = v.Immatriculation.Trim().ToUpperInvariant();
+        using var c = _db.Ouvrir();
+        if (Compter(c, "SELECT COUNT(*) FROM Vehicules WHERE Immatriculation = @i", ("@i", plaque)) > 0) return $"L'immatriculation {plaque} existe déjà.";
+        Executer(c, "INSERT INTO Vehicules (Immatriculation, Modele, Classe, Capacite, AgenceId) VALUES (@i, @m, @cl, @ca, @a)",
+            ("@i", plaque), ("@m", v.Modele.Trim()), ("@cl", (int)v.Classe), ("@ca", v.Capacite), ("@a", v.AgenceId));
+        v.Id = (int)DernierId(c);
+        _db.Journaliser(c, $"Car ajouté : {plaque} ({v.Classe})");
+        return null;
+    }
 
     // >>> FONCTIONNALITE : MODIFIER (Update)
     public string? Modifier(Vehicule entite) => "Modifier : pas encore fait (Louis).";
@@ -44,6 +56,15 @@ public class DepotVehicules : IRepository<Vehicule>
     public string? Supprimer(int id) => "Supprimer : pas encore fait (Louis).";
 
     // ------------------------------------------------------------------
+    private static string? Verifier(Vehicule v)
+    {
+        if (string.IsNullOrWhiteSpace(v.Immatriculation)) return "L'immatriculation est obligatoire.";
+        if (string.IsNullOrWhiteSpace(v.Modele)) return "Le modèle du car est obligatoire.";
+        if (v.Capacite < 30 || v.Capacite > 90) return "Un bus a entre 30 et 90 places.";
+        if (v.AgenceId <= 0) return "L'agence du car est obligatoire.";
+        return null;
+    }
+
     // HÉRITAGE en action : on lit la classe (0 = Standard, 1 = VIP) puis on fabrique le bon type de bus.
     private static Vehicule Lire(MySqlConnector.MySqlDataReader r)
     {
