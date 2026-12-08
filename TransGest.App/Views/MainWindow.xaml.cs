@@ -9,7 +9,9 @@ public partial class MainWindow : Window
     {
         InitializeComponent();
         var u = Session.Utilisateur!;
-        TxtUtilisateur.Text = $"{u.Nom} · {u.Role}";
+        TxtNom.Text = u.Nom;
+        TxtRole.Text = u.Role.ToString();
+        TxtDate.Text = DateTime.Now.ToString("dddd d MMMM yyyy", new System.Globalization.CultureInfo("fr-FR"));
         ConstruireMenu();
     }
 
@@ -33,14 +35,27 @@ public partial class MainWindow : Window
             Ajouter("Clients", () => new BientotView("Clients", "CRUD des clients (Ompiba)."));
         }
         // Écran d'accueil propre au rôle
-        Contenu.Content = new BientotView(u.EcranAccueil, $"Bienvenue {u.Nom}. Choisissez un menu à gauche.");
+        Ouvrir(null, u.EcranAccueil, new BientotView(u.EcranAccueil, $"Bienvenue {u.Nom}. Choisissez un menu à gauche."));
     }
 
+    private Button? _actif;
+
+    /// <summary>Ajoute un bouton au menu latéral. Le bouton cliqué est mis en évidence (Tag = "actif").</summary>
     private void Ajouter(string titre, Func<UserControl> ecran)
     {
-        var b = new Button { Content = titre, HorizontalContentAlignment = HorizontalAlignment.Left, Margin = new Thickness(0, 0, 0, 6), Padding = new Thickness(12, 8, 12, 8) };
-        b.Click += (_, _) => Contenu.Content = ecran();
+        var b = new Button { Content = titre, Style = (Style)FindResource("BoutonMenu") };
+        b.Click += (_, _) => Ouvrir(b, titre, ecran());
         Menu.Children.Add(b);
+    }
+
+    private void Ouvrir(Button? bouton, string titre, UserControl ecran)
+    {
+        if (Contenu.Content is IFermable ancien) ancien.Fermer();
+        if (_actif != null) _actif.Tag = null;
+        _actif = bouton;
+        if (bouton != null) bouton.Tag = "actif";
+        TxtTitre.Text = titre;
+        Contenu.Content = ecran;
     }
 
     private void OnDeconnexion(object sender, RoutedEventArgs e)
@@ -56,4 +71,10 @@ public partial class MainWindow : Window
         base.OnClosed(e);
         if (Session.Utilisateur != null) Application.Current.Shutdown();
     }
+}
+
+/// <summary>Un écran qui doit libérer quelque chose quand on le quitte (minuteur, abonnement…).</summary>
+public interface IFermable
+{
+    void Fermer();
 }
