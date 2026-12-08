@@ -21,9 +21,23 @@ public class DepotLignes : IRepository<Ligne>
     // >>> FONCTIONNALITE : LISTER (Read)
     public List<Ligne> Lister() => new(); // TODO Tracy
 
-    // >>> FONCTIONNALITE : TROUVER (Read)
-    public Ligne? Trouver(int id) => null; // TODO Tracy
+        // Requête commune : on joint Agences deux fois pour obtenir la ville de départ et la ville d'arrivée.
+    private const string SelectLignes =
+        "SELECT l.Id, l.AgenceDepartId, l.AgenceArriveeId, ad.Ville, aa.Ville, l.DureeMinutes, l.PrixStandard, l.PrixVip " +
+        "FROM Lignes l " +
+        "JOIN Agences ad ON ad.Id = l.AgenceDepartId " +
+        "JOIN Agences aa ON aa.Id = l.AgenceArriveeId ";
 
+    // >>> FONCTIONNALITE : LISTER (Read)
+    public List<Ligne> Lister()
+    {
+        using var c = _db.Ouvrir();
+        using var cmd = Commande(c, SelectLignes + "ORDER BY ad.Ville, aa.Ville");
+        using var r = cmd.ExecuteReader();
+        var liste = new List<Ligne>();
+        while (r.Read()) liste.Add(Lire(r));
+        return liste;
+    }
     // >>> FONCTIONNALITE : AJOUTER (Create)
     public string? Ajouter(Ligne entite) => "Ajouter : pas encore fait (Tracy).";
 
