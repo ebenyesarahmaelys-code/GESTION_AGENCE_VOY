@@ -46,4 +46,21 @@ public class DepotLignes : IRepository<Ligne>
         if (l.DureeMinutes <= 0) return "La durée doit être supérieure à 0 minute.";
         return null;
     }
+
+    
+    // Transforme une ligne du résultat SQL en objet Ligne.
+    // Ordre des colonnes du SELECT : 0 Id, 1 AgenceDepartId, 2 AgenceArriveeId,
+    // 3 VilleDepart, 4 VilleArrivee, 5 DureeMinutes, 6 PrixStandard, 7 PrixVip
+    private static Ligne Lire(MySqlConnector.MySqlDataReader r) =>
+        new()
+        {
+            Id = r.GetInt32(0),
+            AgenceDepartId = r.GetInt32(1),
+            AgenceArriveeId = r.GetInt32(2),
+            VilleDepart = r.GetString(3),
+            VilleArrivee = r.GetString(4),
+            DureeMinutes = r.GetInt32(5),
+            PrixStandard = r.GetDecimal(6),
+            PrixVip = r.GetDecimal(7)
+        };
 }
