@@ -42,6 +42,9 @@ public class DepotLignes : IRepository<Ligne>
         string? erreur = Verifier(l);
         if (erreur != null) return erreur;
         using var c = _db.Ouvrir();
+                if (Compter(c, "SELECT COUNT(*) FROM Lignes WHERE AgenceDepartId = @d AND AgenceArriveeId = @a",
+            ("@d", l.AgenceDepartId), ("@a", l.AgenceArriveeId)) > 0)
+            return "Cette ligne existe déjà.";
         Executer(c, "INSERT INTO Lignes (AgenceDepartId, AgenceArriveeId, PrixStandard, PrixVip, DureeMinutes) VALUES (@d, @a, @ps, @pv, @du)",
             ("@d", l.AgenceDepartId), ("@a", l.AgenceArriveeId), ("@ps", l.PrixStandard), ("@pv", l.PrixVip), ("@du", l.DureeMinutes));
         l.Id = (int)DernierId(c);
