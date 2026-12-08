@@ -21,7 +21,7 @@ public partial class MainWindow : Window
     {
         var u = Session.Utilisateur!;
         Ajouter("Accueil", () => new AccueilView(u));
-        if (u.PeutFaire("vendre")) Ajouter("Guichet", () => new BientotView("Guichet", "Réservation, paiement et billet (Sarah, Ompiba)."));
+        if (u.PeutFaire("vendre")) Ajouter("Guichet", () => new GuichetView());
         if (u.PeutFaire("planifier")) Ajouter("Départs", () => new BientotView("Départs", "Créer et clôturer les départs (Louis)."));
         if (u.PeutFaire("embarquer")) Ajouter("Embarquement", () => new BientotView("Embarquement", "Contrôle des billets (bonus)."));
         if (u.PeutFaire("statistiques")) Ajouter("Tableau de bord", () => new BientotView("Tableau de bord", "Ventes et remplissage (bonus)."));
