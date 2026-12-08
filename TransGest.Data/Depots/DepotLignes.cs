@@ -69,7 +69,16 @@ public class DepotLignes : IRepository<Ligne>
     }
 
     // >>> FONCTIONNALITE : SUPPRIMER (Delete)
-    public string? Supprimer(int id) => "Supprimer : pas encore fait (Tracy).";
+        public string? Supprimer(int id)
+    {
+        using var c = _db.Ouvrir();
+        if (Compter(c, "SELECT COUNT(*) FROM Departs WHERE LigneId = @id", ("@id", id)) > 0)
+            return "Cette ligne a des départs : impossible de la supprimer.";
+        int n = Executer(c, "DELETE FROM Lignes WHERE Id = @id", ("@id", id));
+        if (n == 0) return "Ligne introuvable.";
+        _db.Journaliser(c, $"Ligne supprimée (n°{id})");
+        return null;
+    }
 
     // ------------------------------------------------------------------
     // Règles de validation d'une ligne (renvoie null si tout est correct)
