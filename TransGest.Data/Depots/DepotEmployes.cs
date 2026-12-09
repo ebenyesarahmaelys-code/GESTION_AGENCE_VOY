@@ -55,9 +55,14 @@ public class DepotEmployes : IRepository<Employe>
         return liste;
     }
 
-    // TODO Tracy : sur le modèle de DepotAgences.Trouver
-    public Employe? Trouver(int id) => Lister().FirstOrDefault(e => e.Id == id);
-
+         /// <summary>Cherche un employé par son numéro ; renvoie null s'il n'existe pas.</summary>
+    public Employe? Trouver(int id)
+    {
+        using var c = _db.Ouvrir();
+        using var cmd = Commande(c, "SELECT Id, Nom, IFNULL(Telephone,''), Login, MotDePasseHash, Role, IFNULL(AgenceId,0), Actif FROM Employes WHERE Id = @id", ("@id", id));
+        using var r = cmd.ExecuteReader();
+        return r.Read() ? Lire(r) : null;
+    }
     // TODO Tracy : créer un compte. Le login est unique (en minuscules), le mot de passe passe par MotDePasse.Hacher(...).
     // Attention : le mot de passe en clair n'est pas dans Employe ; ajoutez une méthode Ajouter(Employe e, string motDePasse).
     public string? Ajouter(Employe e) => "Ajouter un employé : pas encore fait (Tracy).";
