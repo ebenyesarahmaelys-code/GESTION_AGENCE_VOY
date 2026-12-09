@@ -69,6 +69,15 @@ public class DepotEmployes : IRepository<Employe>
     public string? Supprimer(int id) => "Supprimer un employé : pas encore fait (Tracy).";
 
     private static Employe Lire(MySqlConnector.MySqlDataReader r)
+
+        // Règles de validation d'un employé (renvoie null si tout est correct)
+    private static string? Verifier(Employe e)
+    {
+        if (string.IsNullOrWhiteSpace(e.Nom)) return "Le nom de l'employé est obligatoire.";
+        if (string.IsNullOrWhiteSpace(e.Login)) return "L'identifiant (login) est obligatoire.";
+        return null;
+    }
+    
     {
         var e = Employe.Creer((Role)r.GetInt32(5));
         e.Id = r.GetInt32(0);
