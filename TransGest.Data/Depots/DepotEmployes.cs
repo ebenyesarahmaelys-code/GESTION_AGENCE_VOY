@@ -45,6 +45,7 @@ public class DepotEmployes : IRepository<Employe>
             ("@h", MotDePasse.Hacher("admin123")), ("@r", (int)Role.Administrateur));
     }
 
+        /// <summary>Renvoie tous les employés, triés par nom.</summary>
     public List<Employe> Lister()
     {
         using var c = _db.Ouvrir();
@@ -55,18 +56,74 @@ public class DepotEmployes : IRepository<Employe>
         return liste;
     }
 
-    // TODO Tracy : sur le modèle de DepotAgences.Trouver
-    public Employe? Trouver(int id) => Lister().FirstOrDefault(e => e.Id == id);
+         /// <summary>Cherche un employé par son numéro ; renvoie null s'il n'existe pas.</summary>
+    public Employe? Trouver(int id)
+    {
+        using var c = _db.Ouvrir();
+        using var cmd = Commande(c, "SELECT Id, Nom, IFNULL(Telephone,''), Login, MotDePasseHash, Role, IFNULL(AgenceId,0), Actif FROM Employes WHERE Id = @id", ("@id", id));
+        using var r = cmd.ExecuteReader();
+        return r.Read() ? Lire(r) : null;
+    }
+       /// <summary>Crée un compte employé : le mot de passe est haché avant l'enregistrement.</summary>
+    public string? Ajouter(Employe e, string motDePasse)
+    {
+        string? erreur = Verifier(e);
+        if (erreur != null) return erreur;
+        if (string.IsNullOrWhiteSpace(motDePasse) || motDePasse.Length < 6)
+            return "Le mot de passe doit contenir au moins 6 caractères.";
+        using var c = _db.Ouvrir();
+        string login = e.Login.Trim().ToLowerInvariant();
+                if (Compter(c, "SELECT COUNT(*) FROM Employes WHERE Login = @l", ("@l", login)) > 0)
+            return $"L'identifiant {login} est déjà utilisé.";
+        Executer(c, "INSERT INTO Employes (Nom, Telephone, Login, MotDePasseHash, Role, AgenceId, Actif) VALUES (@n, @t, @l, @h, @r, @a, @ac)",
+            ("@n", e.Nom.Trim()), ("@t", e.Telephone?.Trim() ?? ""), ("@l", login), ("@h", MotDePasse.Hacher(motDePasse)),
+            ("@r", (int)e.Role), ("@a", e.AgenceId > 0 ? (object)e.AgenceId : DBNull.Value), ("@ac", e.Actif ? 1 : 0));
+        e.Id = (int)DernierId(c);
+        e.Login = login;
+        _db.Journaliser(c, $"Employé ajouté : {e.Nom} ({e.Role})");
+        return null;
+    }
 
-    // TODO Tracy : créer un compte. Le login est unique (en minuscules), le mot de passe passe par MotDePasse.Hacher(...).
-    // Attention : le mot de passe en clair n'est pas dans Employe ; ajoutez une méthode Ajouter(Employe e, string motDePasse).
-    public string? Ajouter(Employe e) => "Ajouter un employé : pas encore fait (Tracy).";
+    // Version exigée par l'interface IRepository : elle ne reçoit pas de mot de passe, donc on la refuse.
+    public string? Ajouter(Employe e) => "Un mot de passe est nécessaire : utilisez Ajouter(employé, motDePasse).";
+        /// <summary>Modifie le nom, le téléphone, l'agence et l'état actif d'un employé. Renvoie null si tout va bien, sinon le message d'erreur.</summary>
+    public string? Modifier(Employe e)
+    {
+        string? erreur = Verifier(e);
+        if (erreur != null) return erreur;
+        using var c = _db.Ouvrir();
+        int n = Executer(c, "UPDATE Employes SET Nom = @n, Telephone = @t, AgenceId = @a, Actif = @ac WHERE Id = @id",
+            ("@n", e.Nom.Trim()), ("@t", e.Telephone?.Trim() ?? ""),
+            ("@a", e.AgenceId > 0 ? (object)e.AgenceId : DBNull.Value), ("@ac", e.Actif ? 1 : 0), ("@id", e.Id));
+        if (n == 0) return "Employé introuvable.";
+        _db.Journaliser(c, $"Employé modifié : {e.Nom} ({e.Role})");
+        return null;
+    }
 
-    // TODO Tracy : modifier le nom, le téléphone, l'agence et l'état Actif.
-    public string? Modifier(Employe e) => "Modifier un employé : pas encore fait (Tracy).";
+       /// <summary>Supprime un employé. S'il a déjà vendu des billets, on le désactive au lieu de le supprimer, pour garder l'historique des ventes.</summary>
+    public string? Supprimer(int id)
+    {
+        using var c = _db.Ouvrir();
+        if (id == _db.UtilisateurId) return "Vous ne pouvez pas supprimer votre propre compte.";
+        if (Compter(c, "SELECT COUNT(*) FROM Employes WHERE Id = @id", ("@id", id)) == 0) return "Employé introuvable.";
+        if (Compter(c, "SELECT COUNT(*) FROM Reservations WHERE VendeurId = @id", ("@id", id)) > 0)
+        {
+            Executer(c, "UPDATE Employes SET Actif = 0 WHERE Id = @id", ("@id", id));
+            _db.Journaliser(c, $"Employé désactivé (n°{id}) : il a déjà vendu des billets");
+            return "Cet employé a déjà vendu des billets : il a été désactivé au lieu d'être supprimé.";
+        }
+        Executer(c, "DELETE FROM Employes WHERE Id = @id", ("@id", id));
+        _db.Journaliser(c, $"Employé supprimé (n°{id})");
+        return null;
+    }
 
-    // TODO Tracy : refuser si l'employé a déjà vendu (table Reservations, colonne VendeurId) : dans ce cas on le désactive.
-    public string? Supprimer(int id) => "Supprimer un employé : pas encore fait (Tracy).";
+    // Règles de validation d'un employé (renvoie null si tout est correct)
+    private static string? Verifier(Employe e)
+    {
+        if (string.IsNullOrWhiteSpace(e.Nom)) return "Le nom de l'employé est obligatoire.";
+        if (string.IsNullOrWhiteSpace(e.Login)) return "L'identifiant (login) est obligatoire.";
+        return null;
+    }
 
     private static Employe Lire(MySqlConnector.MySqlDataReader r)
     {
