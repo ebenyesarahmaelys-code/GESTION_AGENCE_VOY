@@ -51,6 +51,10 @@ public class MonVoyageItem
         _ => !AVenir ? Langue.T("NON UTILISÉ", "NOT USED") : Voyage.Confirmee ? Langue.T("À VENIR", "UPCOMING") : Langue.T("À CONFIRMER AU GUICHET", "TO CONFIRM AT THE COUNTER")
     };
     public bool PeutTelecharger => Voyage.Statut == StatutBillet.Valide && AVenir;
+    // Pour la liste « Mes derniers voyages » de l'accueil
+    public string DateCourte => Voyage.Depart.ToString("dd MMM");
+    public string ClasseTexte => Voyage.Classe == Classe.Vip ? "VIP" : "Standard";
+    public string EtatCourt => Voyage.Statut == StatutBillet.Annule ? Langue.T("Annulé", "Cancelled") : Langue.T("Effectué", "Taken");
 }
 
 /// <summary>
@@ -85,6 +89,9 @@ public class ClientViewModel : ViewModelBase
         AllerReserverCommand = new Commande(() => DemandeOnglet?.Invoke("Reserver"));
         SuivreCommand = new Commande(() => DemandeOnglet?.Invoke("Carte"));
         BilletProchainCommand = new Commande(() => { if (_prochain != null) Telecharger(_prochain); });
+        AnnulerProchainCommand = new Commande(() => { if (_prochain is { PeutAnnuler: true }) AnnulerVoyage(_prochain); });
+        VoirDepartsCommand = new Commande(() => { LibererSieges(); Etape = 1; Rechercher(); DemandeOnglet?.Invoke("Reserver"); });
+        ReprendreTrajetCommand = new Commande(ReprendreTrajet);
         Destinations = Session.Planning.Lignes()
             .Select(l => new DestinationItem(l, l.ToString(), "dès " + Tarifs.Fcfa(l.PrixStandard), $"{l.DureeMinutes / 60} h {l.DureeMinutes % 60:00}"))
             .ToList();
@@ -319,7 +326,7 @@ public class ClientViewModel : ViewModelBase
 
     private void TicTac()
     {
-        if (_prochain != null) OnPropertyChanged(nameof(ProchainCompteARebours));
+        if (_prochain != null && DateTime.Now.Second == 0) { OnPropertyChanged(nameof(ProchainCompteARebours)); OnPropertyChanged(nameof(ProchainJour)); }
         if (_finVerrou is not DateTime fin) { CompteARebours = ""; return; }
         var reste = fin - DateTime.Now;
         if (reste <= TimeSpan.Zero)
@@ -492,27 +499,65 @@ public class ClientViewModel : ViewModelBase
     public string Bonjour => Session.Client == null ? "" : Langue.T("Bonjour ", "Hello ") + Session.Client.Nom.Split(' ')[0];
 
     private MonVoyageItem? _prochain;
+    private Depart? _departProchain;
     public bool AProchainVoyage => _prochain != null;
     public bool SansProchainVoyage => _prochain == null;
     public string ProchainTrajet => _prochain?.Trajet ?? "";
     public string ProchainQuand => _prochain?.Quand ?? "";
+    // Le prochain voyage présenté comme un billet : heure et gare de départ, heure et gare d'arrivée
+    public string ProchainHeureDepart => _prochain?.Voyage.Depart.ToString("HH:mm") ?? "";
+    public string ProchainHeureArrivee => _departProchain?.Ligne == null ? "" : _departProchain.DateHeure.AddMinutes(_departProchain.Ligne.DureeMinutes).ToString("HH:mm");
+    public string ProchainOrigine => _departProchain?.Ligne?.Origine ?? "";
+    public string ProchainDestination => _departProchain?.Ligne?.Destination ?? "";
+    public string ProchainDuree => _departProchain?.Ligne == null ? "" : $"{_departProchain.Ligne.DureeMinutes / 60} h {_departProchain.Ligne.DureeMinutes % 60:00}";
+    public string ProchainJour => _prochain == null ? "" : _prochain.Voyage.Depart.ToString("dddd d MMMM") + " · " + ProchainCompteARebours;
+    public string ProchainSieges => _prochain == null ? "" : string.Join(", ", BilletsProchain.Select(v => v.Voyage.Siege.ToString("00")));
+    public string ProchainClasse => _prochain?.Voyage.Classe == Classe.Vip ? "VIP" : "Standard";
+    public string ProchainCar => _departProchain?.Vehicule?.Immatriculation ?? "";
+    public string ProchainBillet => _prochain?.Voyage.Numero ?? "";
+    public string ProchainEtat => _prochain == null ? "" : _prochain.Voyage.Confirmee ? Langue.T("Payé", "Paid") : Langue.T("À confirmer au guichet", "To confirm at the counter");
+    public bool ProchainAnnulable => _prochain?.PeutAnnuler == true;
+    private IEnumerable<MonVoyageItem> BilletsProchain => _prochain == null ? Enumerable.Empty<MonVoyageItem>()
+        : MesVoyages.Where(v => v.Voyage.DepartId == _prochain.Voyage.DepartId && v.Voyage.Statut == StatutBillet.Valide);
     public string ProchainDetail => _prochain == null ? "" :
-        $"{MesVoyages.Count(v => v.AVenir && v.Voyage.DepartId == _prochain.Voyage.DepartId && v.Voyage.Statut == StatutBillet.Valide)}" + Langue.T(" billet(s) · siège(s) ", " ticket(s) · seat(s) ") +
-        string.Join(", ", MesVoyages.Where(v => v.Voyage.DepartId == _prochain.Voyage.DepartId && v.Voyage.Statut == StatutBillet.Valide).Select(v => v.Voyage.Siege.ToString("00"))) +
-        " · code(s) d'embarquement : " +
-        string.Join(", ", MesVoyages.Where(v => v.Voyage.DepartId == _prochain.Voyage.DepartId && v.Voyage.Statut == StatutBillet.Valide).Select(v => v.Voyage.CodeEmbarquement));
+        $"{BilletsProchain.Count()}" + Langue.T(" billet(s) · code(s) d'embarquement : ", " ticket(s) · boarding code(s): ") + string.Join(", ", BilletsProchain.Select(v => v.Voyage.CodeEmbarquement));
     public string ProchainCompteARebours
     {
         get
         {
             if (_prochain == null) return "";
             var reste = _prochain.Voyage.Depart - DateTime.Now;
-            if (reste <= TimeSpan.Zero) return Langue.T("Départ en cours", "Departing now");
-            return reste.TotalDays >= 1 ? Langue.T($"Départ dans {(int)reste.TotalDays} j {reste.Hours} h", $"Departs in {(int)reste.TotalDays} d {reste.Hours} h")
-                 : reste.TotalHours >= 1 ? Langue.T($"Départ dans {(int)reste.TotalHours} h {reste.Minutes:00}", $"Departs in {(int)reste.TotalHours} h {reste.Minutes:00}")
-                 : Langue.T($"Départ dans {reste.Minutes} min : présentez-vous à l'embarquement", $"Departs in {reste.Minutes} min: please go to boarding");
+            if (reste <= TimeSpan.Zero) return Langue.T("départ en cours", "departing now");
+            return reste.TotalDays >= 1 ? Langue.T($"dans {(int)reste.TotalDays} j {reste.Hours} h", $"in {(int)reste.TotalDays} d {reste.Hours} h")
+                 : reste.TotalHours >= 1 ? Langue.T($"dans {(int)reste.TotalHours} h {reste.Minutes:00}", $"in {(int)reste.TotalHours} h {reste.Minutes:00}")
+                 : Langue.T($"dans {reste.Minutes} min : présentez-vous à l'embarquement", $"in {reste.Minutes} min: please go to boarding");
         }
     }
+    public ICommand AnnulerProchainCommand { get; private set; } = null!;
+    public ICommand VoirDepartsCommand { get; private set; } = null!;
+    public ICommand ReprendreTrajetCommand { get; private set; } = null!;
+
+    /// <summary>Les 3 derniers voyages passés, avec les points gagnés.</summary>
+    public List<MonVoyageItem> DerniersVoyages => MesVoyages.Where(v => !v.AVenir).GroupBy(v => v.Voyage.ReservationId).Select(g => g.First())
+        .OrderByDescending(v => v.Voyage.Depart).Take(3).ToList();
+    public bool ADerniersVoyages => DerniersVoyages.Count > 0;
+    public string PointsParVoyage => $"+{_regles.FidelitePointsParVoyage} pts";
+    /// <summary>« Votre dernier trajet : Douala → Yaoundé » (pour le reprendre en un clic).</summary>
+    public string DernierTrajet => MesVoyages.OrderByDescending(v => v.Voyage.Depart).FirstOrDefault()?.Voyage.Trajet ?? "";
+    public bool ADernierTrajet => DernierTrajet != "";
+    public string Aujourdhui => DateTime.Today.ToString("dddd d MMMM");
+    /// <summary>Les gares de l'agence (vraies données), affichées sur l'accueil.</summary>
+    public string Gares => string.Join("\n", Agences.Select(a => $"{a.Nom} · {a.Ville}"));
+
+    private void ReprendreTrajet()
+    {
+        var dernier = MesVoyages.OrderByDescending(v => v.Voyage.Depart).FirstOrDefault();
+        var depart = dernier == null ? null : Session.Departs.ParId(dernier.Voyage.DepartId);
+        if (depart == null) return;
+        var ligne = Destinations.FirstOrDefault(d => d.Ligne.Id == depart.LigneId);
+        if (ligne != null) ChoisirDestination(ligne);
+    }
+
     public int BilletsAVenir => MesVoyages.Count(v => v.PeutTelecharger);
 
     public List<string> BonASavoir => new()
@@ -543,8 +588,13 @@ public class ClientViewModel : ViewModelBase
     private void MettreAJourAccueil()
     {
         _prochain = MesVoyages.Where(v => v.PeutTelecharger).OrderBy(v => v.Voyage.Depart).FirstOrDefault();
+        _departProchain = _prochain == null ? null : Session.Departs.ParId(_prochain.Voyage.DepartId);
         foreach (var n in new[] { nameof(AProchainVoyage), nameof(SansProchainVoyage), nameof(ProchainTrajet), nameof(ProchainQuand),
-                                  nameof(ProchainDetail), nameof(ProchainCompteARebours), nameof(BilletsAVenir), nameof(Bonjour) })
+                                  nameof(ProchainDetail), nameof(ProchainCompteARebours), nameof(BilletsAVenir), nameof(Bonjour),
+                                  nameof(ProchainHeureDepart), nameof(ProchainHeureArrivee), nameof(ProchainOrigine), nameof(ProchainDestination),
+                                  nameof(ProchainDuree), nameof(ProchainJour), nameof(ProchainSieges), nameof(ProchainClasse), nameof(ProchainCar),
+                                  nameof(ProchainBillet), nameof(ProchainEtat), nameof(ProchainAnnulable),
+                                  nameof(DerniersVoyages), nameof(ADerniersVoyages), nameof(DernierTrajet), nameof(ADernierTrajet) })
             OnPropertyChanged(n);
     }
 

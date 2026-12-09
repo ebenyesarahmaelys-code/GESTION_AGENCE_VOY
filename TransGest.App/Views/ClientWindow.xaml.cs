@@ -95,6 +95,8 @@ public partial class ClientWindow : Window
         if (sender is System.Windows.Controls.Button { Content: string ville }) PanneauVille.Text = ville.ToUpperInvariant();
     }
 
+    private void OnToutVoir(object sender, RoutedEventArgs e) => OngletVoyages.IsChecked = true;
+
     private void OnOnglet(object sender, RoutedEventArgs e)
     {
         if (ZoneFidelite == null) return;   // pendant InitializeComponent
