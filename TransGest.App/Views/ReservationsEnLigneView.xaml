@@ -1,0 +1,135 @@
+<UserControl x:Class="TransGest.App.Views.ReservationsEnLigneView"
+             xmlns="http://schemas.microsoft.com/winfx/2006/xaml/presentation"
+             xmlns:x="http://schemas.microsoft.com/winfx/2006/xaml">
+
+    <!-- Le client se présente avec son code : on retrouve la réservation, on vérifie, on confirme et on imprime. -->
+    <Grid>
+        <Grid.ColumnDefinitions>
+            <ColumnDefinition Width="*" />
+            <ColumnDefinition Width="460" />
+        </Grid.ColumnDefinitions>
+
+        <Border Style="{StaticResource Carte}" Padding="20" Margin="0,0,16,0">
+            <DockPanel>
+                <StackPanel DockPanel.Dock="Top" Margin="0,0,0,14">
+                    <TextBlock Text="CODE DE RÉSERVATION, NOM, TÉLÉPHONE OU N° DE BILLET" Style="{StaticResource Etiquette}" />
+                    <TextBox Text="{Binding Recherche, UpdateSourceTrigger=PropertyChanged}" Height="52" FontSize="20" FontFamily="{StaticResource Mono}" />
+                </StackPanel>
+                <TextBlock DockPanel.Dock="Top" Text="{Binding TitreListe}" Style="{StaticResource Etiquette}" />
+                <TextBlock DockPanel.Dock="Top" Text="{Binding RaisonVide}" Foreground="{StaticResource Discret}" Margin="0,6,0,0" TextWrapping="Wrap"
+                           Visibility="{Binding Vide, Converter={StaticResource BoolVersVisible}}" />
+                <ScrollViewer VerticalScrollBarVisibility="Auto">
+                    <ItemsControl ItemsSource="{Binding Resultats}">
+                        <ItemsControl.ItemTemplate>
+                            <DataTemplate>
+                                <Button Command="{Binding DataContext.ChoisirCommand, RelativeSource={RelativeSource AncestorType=UserControl}}" CommandParameter="{Binding}"
+                                        Cursor="Hand" Margin="0,0,0,8">
+                                    <Button.Template>
+                                        <ControlTemplate TargetType="Button">
+                                            <Border x:Name="Case" Background="{StaticResource Panneau2}" BorderBrush="{StaticResource Bordure}" BorderThickness="1" CornerRadius="10" Padding="14,10">
+                                                <ContentPresenter />
+                                            </Border>
+                                            <ControlTemplate.Triggers>
+                                                <Trigger Property="IsMouseOver" Value="True"><Setter TargetName="Case" Property="BorderBrush" Value="{StaticResource Ambre}" /></Trigger>
+                                            </ControlTemplate.Triggers>
+                                        </ControlTemplate>
+                                    </Button.Template>
+                                    <StackPanel>
+                                        <DockPanel>
+                                            <TextBlock Text="{Binding Etat}" FontSize="10" FontWeight="Bold" DockPanel.Dock="Right" VerticalAlignment="Center">
+                                                <TextBlock.Style>
+                                                    <Style TargetType="TextBlock">
+                                                        <Setter Property="Foreground" Value="{StaticResource Ambre}" />
+                                                        <Style.Triggers>
+                                                            <DataTrigger Binding="{Binding Confirmee}" Value="True"><Setter Property="Foreground" Value="{StaticResource Vert}" /></DataTrigger>
+                                                        </Style.Triggers>
+                                                    </Style>
+                                                </TextBlock.Style>
+                                            </TextBlock>
+                                            <TextBlock Text="{Binding Code}" FontFamily="{StaticResource Mono}" FontSize="18" FontWeight="Bold" Foreground="{StaticResource Ambre}" />
+                                        </DockPanel>
+                                        <TextBlock Text="{Binding Client}" FontWeight="SemiBold" Foreground="{StaticResource Texte}" />
+                                        <TextBlock Text="{Binding Voyage}" FontSize="12" Foreground="{StaticResource Texte2}" />
+                                        <TextBlock Text="{Binding Billets}" FontSize="12" Foreground="{StaticResource Discret}" TextWrapping="Wrap" />
+                                    </StackPanel>
+                                </Button>
+                            </DataTemplate>
+                        </ItemsControl.ItemTemplate>
+                    </ItemsControl>
+                </ScrollViewer>
+            </DockPanel>
+        </Border>
+
+        <!-- Détail : vérifier et confirmer -->
+        <Border Grid.Column="1" Style="{StaticResource Carte}" Padding="20">
+            <Grid>
+                <TextBlock Text="Choisissez une réservation à gauche." Foreground="{StaticResource Discret}" TextWrapping="Wrap">
+                    <TextBlock.Style>
+                        <Style TargetType="TextBlock">
+                            <Setter Property="Visibility" Value="Visible" />
+                            <Style.Triggers>
+                                <DataTrigger Binding="{Binding DetailVisible}" Value="True"><Setter Property="Visibility" Value="Collapsed" /></DataTrigger>
+                            </Style.Triggers>
+                        </Style>
+                    </TextBlock.Style>
+                </TextBlock>
+                <DockPanel Visibility="{Binding DetailVisible, Converter={StaticResource BoolVersVisible}}">
+                    <StackPanel DockPanel.Dock="Top" Margin="0,0,0,12">
+                        <TextBlock Text="VÉRIFIER ET CONFIRMER" Style="{StaticResource Etiquette}" Foreground="{StaticResource Ambre}" />
+                        <TextBlock Text="{Binding Choisie.Code}" FontFamily="{StaticResource Mono}" FontSize="26" FontWeight="Bold" Foreground="{StaticResource Texte}" />
+                        <TextBlock Text="{Binding Choisie.Voyage}" Foreground="{StaticResource Texte2}" />
+                        <TextBlock Text="{Binding Choisie.Client}" Foreground="{StaticResource Discret}" />
+                    </StackPanel>
+                    <StackPanel DockPanel.Dock="Bottom">
+                        <TextBlock Text="{Binding ExcedentTexte}" Foreground="{StaticResource Texte2}" Margin="0,6,0,8" />
+                        <TextBlock Text="PAIEMENT DE L'EXCÉDENT" Style="{StaticResource Etiquette}" />
+                        <UniformGrid Columns="3" Margin="0,0,0,12">
+                            <RadioButton Style="{StaticResource Pastille}" GroupName="MoyenConf" Content="Espèces" IsChecked="{Binding Especes}" />
+                            <RadioButton Style="{StaticResource Pastille}" GroupName="MoyenConf" Content="Orange Money" IsChecked="{Binding OrangeMoney}" />
+                            <RadioButton Style="{StaticResource Pastille}" GroupName="MoyenConf" Content="MTN MoMo" IsChecked="{Binding MtnMomo}" />
+                        </UniformGrid>
+                        <Button Content="Confirmer et imprimer le billet" Style="{StaticResource BoutonPrincipal}" Command="{Binding ConfirmerCommand}" />
+                        <TextBlock Text="{Binding Message}" TextWrapping="Wrap" FontSize="13" Margin="0,10,0,0">
+                            <TextBlock.Style>
+                                <Style TargetType="TextBlock">
+                                    <Setter Property="Foreground" Value="{StaticResource Rouge}" />
+                                    <Style.Triggers>
+                                        <DataTrigger Binding="{Binding MessageOk}" Value="True"><Setter Property="Foreground" Value="{StaticResource Vert}" /></DataTrigger>
+                                    </Style.Triggers>
+                                </Style>
+                            </TextBlock.Style>
+                        </TextBlock>
+                    </StackPanel>
+                    <ScrollViewer VerticalScrollBarVisibility="Auto">
+                        <ItemsControl ItemsSource="{Binding Passagers}">
+                            <ItemsControl.ItemTemplate>
+                                <DataTemplate>
+                                    <Border BorderBrush="{StaticResource Bordure}" BorderThickness="1" CornerRadius="10" Padding="12" Margin="0,0,0,10">
+                                        <StackPanel>
+                                            <TextBlock Text="{Binding Titre}" FontFamily="{StaticResource Mono}" FontWeight="Bold" Foreground="{StaticResource Ambre}" Margin="0,0,0,8" />
+                                            <Grid>
+                                                <Grid.ColumnDefinitions>
+                                                    <ColumnDefinition Width="*" />
+                                                    <ColumnDefinition Width="10" />
+                                                    <ColumnDefinition Width="130" />
+                                                </Grid.ColumnDefinitions>
+                                                <StackPanel>
+                                                    <TextBlock Text="N° CNI (vérifiée)" Style="{StaticResource Etiquette}" />
+                                                    <TextBox Text="{Binding Cni, UpdateSourceTrigger=PropertyChanged}" />
+                                                </StackPanel>
+                                                <StackPanel Grid.Column="2">
+                                                    <TextBlock Text="BAGAGE (KG)" Style="{StaticResource Etiquette}" />
+                                                    <TextBox Text="{Binding Bagage, UpdateSourceTrigger=PropertyChanged}" FontFamily="{StaticResource Mono}" />
+                                                </StackPanel>
+                                            </Grid>
+                                        </StackPanel>
+                                    </Border>
+                                </DataTemplate>
+                            </ItemsControl.ItemTemplate>
+                        </ItemsControl>
+                    </ScrollViewer>
+                </DockPanel>
+            </Grid>
+        </Border>
+    </Grid>
+</UserControl>
