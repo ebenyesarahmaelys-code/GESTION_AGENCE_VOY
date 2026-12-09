@@ -62,11 +62,35 @@ public class DepotDeparts : IRepository<Depart>
         return null;
     }
 
-    // >>> FONCTIONNALITE : MODIFIER (Update)
-    public string? Modifier(Depart entite) => "Modifier : pas encore fait (Louis).";
+    // >>> FONCTIONNALITE : MODIFIER UN DEPART (Update)
+    // Seul un départ encore ouvert peut être modifié. Le statut ne change que par Cloturer.
+    public string? Modifier(Depart d)
+    {
+        string? erreur = Verifier(d);
+        if (erreur != null) return erreur;
+        using var c = _db.Ouvrir();
+        if (Compter(c, "SELECT COUNT(*) FROM Departs WHERE Id = @id", ("@id", d.Id)) == 0) return "Départ introuvable.";
+        if (Compter(c, "SELECT COUNT(*) FROM Departs WHERE Id = @id AND Statut = @s", ("@id", d.Id), ("@s", (int)StatutDepart.Ouvert)) == 0)
+            return "Seul un départ ouvert peut être modifié.";
+        erreur = VerifierLiens(c, d) ?? VerifierConflits(c, d);
+        if (erreur != null) return erreur;
+        Executer(c, "UPDATE Departs SET LigneId = @l, VehiculeId = @v, ChauffeurId = @ch, DateHeure = @dh WHERE Id = @id",
+            ("@l", d.LigneId), ("@v", d.VehiculeId), ("@ch", d.ChauffeurId), ("@dh", d.DateHeure), ("@id", d.Id));
+        _db.Journaliser(c, $"Départ modifié : {Trajet(c, d.LigneId)} le {d.DateHeure:dd/MM/yyyy HH:mm}");
+        return null;
+    }
 
-    // >>> FONCTIONNALITE : SUPPRIMER (Delete)
-    public string? Supprimer(int id) => "Supprimer : pas encore fait (Louis).";
+    // >>> FONCTIONNALITE : SUPPRIMER UN DEPART (Delete)
+    // On refuse si des clients ont déjà réservé un siège sur ce départ.
+    public string? Supprimer(int id)
+    {
+        using var c = _db.Ouvrir();
+        if (Compter(c, "SELECT COUNT(*) FROM Reservations WHERE DepartId = @id", ("@id", id)) > 0) return "Ce départ a des réservations : impossible de le supprimer.";
+        int n = Executer(c, "DELETE FROM Departs WHERE Id = @id", ("@id", id));
+        if (n == 0) return "Départ introuvable.";
+        _db.Journaliser(c, $"Départ supprimé (n°{id})");
+        return null;
+    }
 
     // >>> FONCTIONNALITE : AFFICHER LES DEPARTS DU JOUR (Read)
     public List<Depart> DuJour(DateTime jour)
