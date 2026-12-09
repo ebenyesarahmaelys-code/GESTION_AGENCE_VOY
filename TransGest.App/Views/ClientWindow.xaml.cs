@@ -70,6 +70,14 @@ public partial class ClientWindow : Window
         MotDePasseConnexion.Clear();
     }
 
+    // >>> FONCTIONNALITE : MOT DE PASSE OUBLIÉ (code par e-mail)
+    private void OnMotDePasseOublie(object sender, RoutedEventArgs e)
+    {
+        var fenetre = new MotDePasseOublieWindow(_vm.Telephone) { Owner = this };
+        if (fenetre.ShowDialog() == true) _vm.Telephone = fenetre.TelephoneChange;
+        MotDePasseConnexion.Focus();
+    }
+
     private void OnConnexionKeyDown(object sender, KeyEventArgs e)
     {
         if (e.Key == Key.Enter) OnConnexionClick(sender, e);

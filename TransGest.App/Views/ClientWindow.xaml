@@ -101,6 +101,9 @@
                             <TextBlock Text="Mot de passe" Foreground="{StaticResource Texte2}" FontWeight="SemiBold" FontSize="13" Margin="0,0,0,6" />
                             <PasswordBox x:Name="MotDePasseConnexion" Margin="0,0,0,18" KeyDown="OnConnexionKeyDown" />
                             <Button Content="Se connecter" Style="{StaticResource BoutonPrincipal}" Click="OnConnexionClick" />
+                            <Button HorizontalAlignment="Right" Margin="0,8,0,0" Cursor="Hand" Click="OnMotDePasseOublie" Background="Transparent" BorderThickness="0">
+                                <TextBlock Text="Mot de passe oublié ?" Foreground="{StaticResource Ambre}" FontWeight="SemiBold" TextDecorations="Underline" />
+                            </Button>
                             <Button Content="Créer mon compte voyageur" Style="{StaticResource BoutonContour}" Height="44" Margin="0,12,0,0"
                                     Command="{Binding BasculerInscriptionCommand}" />
                         </StackPanel>
