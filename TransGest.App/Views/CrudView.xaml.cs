@@ -36,6 +36,16 @@ public abstract class SectionCrud
     public abstract string Nom(object ligne);
 
     protected static bool Entier(string s, out int n) => int.TryParse(s.Replace(" ", ""), out n);
+
+    /// <summary>« 31/12/2026 » → date ; vide → null. Renvoie false si le texte n'est pas une date.</summary>
+    protected static bool DateOuVide(string s, out DateTime? date)
+    {
+        date = null;
+        if (string.IsNullOrWhiteSpace(s)) return true;
+        if (DateTime.TryParseExact(s.Trim(), new[] { "dd/MM/yyyy", "d/M/yyyy", "dd-MM-yyyy", "yyyy-MM-dd" }, System.Globalization.CultureInfo.InvariantCulture,
+                System.Globalization.DateTimeStyles.None, out var d)) { date = d; return true; }
+        return false;
+    }
     protected List<object> Postes() => Session.Admin.Agences().Where(a => AgenceFiltre == null || a.Id == AgenceFiltre).Cast<object>().ToList();
 }
 
@@ -94,19 +104,29 @@ public sealed class SectionCars : SectionCrud
     public SectionCars(int? agence = null) => AgenceFiltre = agence;
     private static readonly object[] Types = { TypeDeCar.Pour(Classe.Standard), TypeDeCar.Pour(Classe.Vip) };
     public override string Titre => "Cars";
-    public override string Aide => "Car Standard (2+2) ou Bus VIP (2+1), de 50 à 90 places. Un car qui a déjà roulé garde sa classe et ses places.";
-    public override (string Entete, string Chemin)[] Colonnes => new[] { ("Immatriculation", "Immatriculation"), ("Modèle", "Modele"), ("Type", "Type.Nom"), ("Places", "Capacite") };
+    public override string Aide => "Car Standard (2+2) ou Bus VIP (2+1), de 50 à 90 places. Un car qui a déjà roulé garde sa classe et ses places. " +
+                                   "Papiers : un car dont la visite technique ou l'assurance est expirée ne peut pas être programmé. Dates au format 31/12/2026.";
+    public override bool Recherche => true;
+    public override (string Entete, string Chemin)[] Colonnes => new[] { ("Immatriculation", "Immatriculation"), ("Modèle", "Modele"), ("Type", "Type.Nom"), ("Places", "Capacite"),
+        ("Visite technique", "FinVisiteTexte"), ("Assurance", "FinAssuranceTexte"), ("Km", "Kilometrage"), ("Papiers", "EtatPapiers") };
     public override Champ[] Champs() => new[]
     {
         new Champ("immat", "IMMATRICULATION", Mono: true), new Champ("modele", "MODÈLE (ex. Coaster)"),
         new Champ("type", "TYPE DE CAR", Types, "Description"), new Champ("places", "NOMBRE DE PLACES", Mono: true),
-        new Champ("poste", "POSTE", Postes(), "Ville")
+        new Champ("poste", "POSTE", Postes(), "Ville"),
+        new Champ("visite", "FIN DE LA VISITE TECHNIQUE (jj/mm/aaaa)", Mono: true), new Champ("assurance", "FIN DE L'ASSURANCE (jj/mm/aaaa)", Mono: true),
+        new Champ("km", "KILOMÉTRAGE", Mono: true)
     };
-    public override System.Collections.IEnumerable Lister(string r) => Session.Admin.Vehicules().Where(v => AgenceFiltre == null || v.AgenceId == AgenceFiltre).ToList();
+    /// <summary>>>> RECHERCHE : immatriculation, modèle ou état des papiers (pratique quand la flotte est grande).</summary>
+    public override System.Collections.IEnumerable Lister(string r) => Session.Admin.Agences().Where(a => AgenceFiltre == null || a.Id == AgenceFiltre)
+        .SelectMany(a => Session.Suivi.Vehicules(a.Id))
+        .Where(v => string.IsNullOrWhiteSpace(r) || $"{v.Immatriculation} {v.Modele} {v.EtatPapiers}".Contains(r.Trim(), StringComparison.OrdinalIgnoreCase))
+        .ToList();
     public override Dictionary<string, object?> Valeurs(object l)
     {
         var v = (Vehicule)l;
-        return new() { ["immat"] = v.Immatriculation, ["modele"] = v.Modele, ["type"] = v.Type, ["places"] = v.Capacite.ToString(), ["poste"] = v.AgenceId };
+        return new() { ["immat"] = v.Immatriculation, ["modele"] = v.Modele, ["type"] = v.Type, ["places"] = v.Capacite.ToString(), ["poste"] = v.AgenceId,
+                       ["visite"] = v.FinVisite?.ToString("dd/MM/yyyy") ?? "", ["assurance"] = v.FinAssurance?.ToString("dd/MM/yyyy") ?? "", ["km"] = v.Kilometrage.ToString() };
     }
     private static string? Lire(Func<string, string> t, Func<string, object?> c, out Classe classe, out int places, out int poste)
     {
@@ -114,14 +134,29 @@ public sealed class SectionCars : SectionCrud
         if (!Entier(t("places"), out places)) return "Le nombre de places est un nombre entier.";
         if (c("type") is not TypeDeCar type) return "Choisissez le type de car.";
         if (c("poste") is not Agence a) return "Choisissez le poste du car.";
+        if (!DateOuVide(t("visite"), out _) || !DateOuVide(t("assurance"), out _)) return "Dates de visite et d'assurance au format 31/12/2026.";
+        if (t("km") != "" && !Entier(t("km"), out _)) return "Le kilométrage est un nombre entier.";
         classe = type.Classe; poste = a.Id;
         return null;
     }
-    public override string? Ajouter(Func<string, string> t, Func<string, object?> c) =>
-        Lire(t, c, out var classe, out int places, out int poste) ?? DepotsEquipe.AjouterCar(t("immat"), t("modele"), classe, places, poste);
+    /// <summary>Après l'enregistrement du car (dépôt de l'équipe), ses papiers et son kilométrage.</summary>
+    private static string? Papiers(int vehiculeId, Func<string, string> t)
+    {
+        DateOuVide(t("visite"), out var visite); DateOuVide(t("assurance"), out var assurance);
+        Session.Suivi.EnregistrerPapiersCar(vehiculeId, visite, assurance, Entier(t("km"), out int km) ? km : null, Admin);
+        return null;
+    }
+    public override string? Ajouter(Func<string, string> t, Func<string, object?> c)
+    {
+        string? erreur = Lire(t, c, out var classe, out int places, out int poste) ?? DepotsEquipe.AjouterCar(t("immat"), t("modele"), classe, places, poste);
+        if (erreur != null) return erreur;
+        var cree = Session.Suivi.Vehicules(poste).FirstOrDefault(v => v.Immatriculation.Equals(t("immat").Trim(), StringComparison.OrdinalIgnoreCase));
+        return cree == null ? null : Papiers(cree.Id, t);
+    }
     // Enregistrement par le dépôt des cars de Louis (TransGest.Data/Depots/DepotVehicules.cs)
     public override string? Modifier(object l, Func<string, string> t, Func<string, object?> c) =>
-        Lire(t, c, out var classe, out int places, out int poste) ?? DepotsEquipe.ModifierCar(((Vehicule)l).Id, t("immat"), t("modele"), classe, places, poste);
+        Lire(t, c, out var classe, out int places, out int poste) ?? DepotsEquipe.ModifierCar(((Vehicule)l).Id, t("immat"), t("modele"), classe, places, poste)
+        ?? Papiers(((Vehicule)l).Id, t);
     public override string? Supprimer(object l) => DepotsEquipe.SupprimerCar(((Vehicule)l).Id);
     public override string Nom(object l) => ((Vehicule)l).Immatriculation;
 }
@@ -131,23 +166,46 @@ public sealed class SectionChauffeurs : SectionCrud
 {
     public SectionChauffeurs(int? agence = null) => AgenceFiltre = agence;
     public override string Titre => "Chauffeurs";
-    public override string Aide => "Un chauffeur qui a déjà conduit un voyage ne peut plus être supprimé (l'historique des voyages le garde).";
-    public override (string Entete, string Chemin)[] Colonnes => new[] { ("Nom", "Nom"), ("Téléphone", "Telephone"), ("N° permis", "NumeroPermis") };
+    public override string Aide => "Un chauffeur qui a déjà conduit un voyage ne peut plus être supprimé (l'historique des voyages le garde). " +
+                                   "Un chauffeur au permis expiré ne peut pas être programmé. Date au format 31/12/2026.";
+    public override bool Recherche => true;
+    public override (string Entete, string Chemin)[] Colonnes => new[] { ("Nom", "Nom"), ("Téléphone", "Telephone"), ("N° permis", "NumeroPermis"),
+        ("Fin du permis", "FinPermisTexte"), ("Permis", "EtatPermis") };
     public override Champ[] Champs() => new[]
     {
-        new Champ("nom", "NOM"), new Champ("tel", "TÉLÉPHONE"), new Champ("permis", "N° PERMIS", Mono: true), new Champ("poste", "POSTE", Postes(), "Ville")
+        new Champ("nom", "NOM"), new Champ("tel", "TÉLÉPHONE"), new Champ("permis", "N° PERMIS", Mono: true), new Champ("poste", "POSTE", Postes(), "Ville"),
+        new Champ("finpermis", "FIN DU PERMIS (jj/mm/aaaa)", Mono: true)
     };
-    public override System.Collections.IEnumerable Lister(string r) => Session.Admin.Chauffeurs().Where(c => AgenceFiltre == null || c.AgenceId == AgenceFiltre).ToList();
+    /// <summary>>>> RECHERCHE : nom, téléphone ou n° de permis.</summary>
+    public override System.Collections.IEnumerable Lister(string r) => Session.Admin.Agences().Where(a => AgenceFiltre == null || a.Id == AgenceFiltre)
+        .SelectMany(a => Session.Suivi.Chauffeurs(a.Id))
+        .Where(x => string.IsNullOrWhiteSpace(r) || $"{x.Nom} {x.Telephone} {x.NumeroPermis} {x.EtatPermis}".Contains(r.Trim(), StringComparison.OrdinalIgnoreCase))
+        .ToList();
     public override Dictionary<string, object?> Valeurs(object l)
     {
         var x = (Chauffeur)l;
-        return new() { ["nom"] = x.Nom, ["tel"] = x.Telephone, ["permis"] = x.NumeroPermis, ["poste"] = x.AgenceId };
+        return new() { ["nom"] = x.Nom, ["tel"] = x.Telephone, ["permis"] = x.NumeroPermis, ["poste"] = x.AgenceId, ["finpermis"] = x.FinPermis?.ToString("dd/MM/yyyy") ?? "" };
     }
-    public override string? Ajouter(Func<string, string> t, Func<string, object?> c) =>
-        c("poste") is Agence a ? DepotsEquipe.AjouterChauffeur(t("nom"), t("tel"), t("permis"), a.Id) : "Choisissez le poste du chauffeur.";
+    private static string? Permis(int chauffeurId, Func<string, string> t)
+    {
+        if (!DateOuVide(t("finpermis"), out var fin)) return "Date de fin du permis au format 31/12/2026.";
+        Session.Suivi.EnregistrerPermis(chauffeurId, fin, Admin);
+        return null;
+    }
+    public override string? Ajouter(Func<string, string> t, Func<string, object?> c)
+    {
+        if (!DateOuVide(t("finpermis"), out _)) return "Date de fin du permis au format 31/12/2026.";
+        if (c("poste") is not Agence a) return "Choisissez le poste du chauffeur.";
+        string? erreur = DepotsEquipe.AjouterChauffeur(t("nom"), t("tel"), t("permis"), a.Id);
+        if (erreur != null) return erreur;
+        var cree = Session.Suivi.Chauffeurs(a.Id).Where(x => x.Nom.Equals(t("nom").Trim(), StringComparison.OrdinalIgnoreCase)).OrderByDescending(x => x.Id).FirstOrDefault();
+        return cree == null ? null : Permis(cree.Id, t);
+    }
     // Enregistrement par le dépôt des chauffeurs de Louis (TransGest.Data/Depots/DepotChauffeurs.cs)
     public override string? Modifier(object l, Func<string, string> t, Func<string, object?> c) =>
-        c("poste") is Agence a ? DepotsEquipe.ModifierChauffeur(((Chauffeur)l).Id, t("nom"), t("tel"), t("permis"), a.Id) : "Choisissez le poste du chauffeur.";
+        !DateOuVide(t("finpermis"), out _) ? "Date de fin du permis au format 31/12/2026."
+        : c("poste") is Agence a ? DepotsEquipe.ModifierChauffeur(((Chauffeur)l).Id, t("nom"), t("tel"), t("permis"), a.Id) ?? Permis(((Chauffeur)l).Id, t)
+        : "Choisissez le poste du chauffeur.";
     public override string? Supprimer(object l) => DepotsEquipe.SupprimerChauffeur(((Chauffeur)l).Id);
     public override string Nom(object l) => ((Chauffeur)l).Nom;
 }

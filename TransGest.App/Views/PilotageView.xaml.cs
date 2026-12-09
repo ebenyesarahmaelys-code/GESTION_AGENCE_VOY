@@ -20,7 +20,9 @@ public partial class PilotageView : UserControl, IFermable
 
     private void OnOnglet(object sender, RoutedEventArgs e)
     {
-        if (ZoneVoyages == null || ZoneCarte == null || ZoneFlotte == null || ZonePrevisions == null) return;   // pendant InitializeComponent
+        if (ZoneVoyages == null || ZoneCarte == null || ZoneFlotte == null || ZonePrevisions == null || ZoneSuivi == null) return;   // pendant InitializeComponent
+        ZoneSuivi.Visibility = OngletSuivi.IsChecked == true ? Visibility.Visible : Visibility.Collapsed;
+        if (OngletSuivi.IsChecked == true) _vm.ChargerSuivi();
         ZonePrevisions.Visibility = OngletPrevisions.IsChecked == true ? Visibility.Visible : Visibility.Collapsed;
         if (OngletPrevisions.IsChecked == true) _vm.ChargerPrevisions();
         bool carte = OngletCarte.IsChecked == true;

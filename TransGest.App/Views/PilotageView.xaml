@@ -10,6 +10,7 @@
         </Grid.RowDefinitions>
         <StackPanel Orientation="Horizontal" Margin="0,0,0,14">
             <RadioButton x:Name="OngletVoyages" Style="{StaticResource Pastille}" GroupName="OngletPilotage" Content="Voyages" IsChecked="True" Checked="OnOnglet" />
+            <RadioButton x:Name="OngletSuivi" Style="{StaticResource Pastille}" GroupName="OngletPilotage" Content="Cars en route et papiers" Checked="OnOnglet" />
             <RadioButton x:Name="OngletFlotte" Style="{StaticResource Pastille}" GroupName="OngletPilotage" Content="Flotte : bus et chauffeurs" Checked="OnOnglet" />
             <RadioButton x:Name="OngletPrevisions" Style="{StaticResource Pastille}" GroupName="OngletPilotage" Content="Prévisions" Checked="OnOnglet" />
             <RadioButton x:Name="OngletCarte" Style="{StaticResource Pastille}" GroupName="OngletPilotage" Content="Carte des cars" Checked="OnOnglet" />
@@ -77,6 +78,96 @@
         </Border>
         <ContentControl x:Name="ZoneCarte" Grid.Row="1" Visibility="Collapsed" />
 
+        <!-- ============ CARS EN ROUTE (bouton Arrivé) + PAPIERS ET ENTRETIEN ============ -->
+        <Grid x:Name="ZoneSuivi" Grid.Row="1" Visibility="Collapsed">
+            <Grid.ColumnDefinitions>
+                <ColumnDefinition Width="*" />
+                <ColumnDefinition Width="*" />
+            </Grid.ColumnDefinitions>
+            <Border Style="{StaticResource Carte}" Padding="20" Margin="0,0,16,0">
+                <DockPanel>
+                    <StackPanel DockPanel.Dock="Top" Margin="0,0,0,12">
+                        <TextBlock Text="CARS EN ROUTE" Style="{StaticResource Etiquette}" Foreground="{StaticResource Ambre}" />
+                        <TextBlock Text="Quand la gare d'arrivée appelle pour dire que le car est là, appuyez sur « Arrivé » : le voyage se termine, les colis passent arrivés et leurs destinataires reçoivent un e-mail, le kilométrage du car est mis à jour."
+                                   FontSize="12" Foreground="{StaticResource Discret}" TextWrapping="Wrap" />
+                        <TextBlock Text="{Binding MessageSuivi}" FontSize="12" Foreground="{StaticResource Vert}" TextWrapping="Wrap" Margin="0,8,0,0" />
+                    </StackPanel>
+                    <TextBlock DockPanel.Dock="Top" Text="Aucun car sur la route en ce moment." Foreground="{StaticResource Discret}"
+                               Visibility="{Binding AucunCarEnRoute, Converter={StaticResource BoolVersVisible}}" />
+                    <ScrollViewer VerticalScrollBarVisibility="Auto">
+                        <ItemsControl ItemsSource="{Binding CarsEnRoute}">
+                            <ItemsControl.ItemTemplate>
+                                <DataTemplate>
+                                    <Border Background="{StaticResource AmbreFonce}" CornerRadius="10" Padding="14,10" Margin="0,0,0,8">
+                                        <DockPanel>
+                                            <Button DockPanel.Dock="Right" Content="Arrivé" Style="{StaticResource BoutonPrincipal}" Height="38" VerticalAlignment="Center"
+                                                    Command="{Binding DataContext.ArriveCommand, RelativeSource={RelativeSource AncestorType=UserControl}}" CommandParameter="{Binding}" />
+                                            <StackPanel>
+                                                <TextBlock Text="{Binding Titre}" FontWeight="Bold" Foreground="{StaticResource Texte}" />
+                                                <TextBlock Text="{Binding Detail}" FontSize="12" Foreground="{StaticResource Texte2}" TextWrapping="Wrap" />
+                                            </StackPanel>
+                                        </DockPanel>
+                                    </Border>
+                                </DataTemplate>
+                            </ItemsControl.ItemTemplate>
+                        </ItemsControl>
+                    </ScrollViewer>
+                </DockPanel>
+            </Border>
+            <Border Grid.Column="1" Style="{StaticResource Carte}" Padding="20">
+                <DockPanel>
+                    <StackPanel DockPanel.Dock="Top" Margin="0,0,0,12">
+                        <TextBlock Text="PAPIERS ET ENTRETIEN" Style="{StaticResource Etiquette}" Foreground="{StaticResource Ambre}" />
+                        <TextBlock Text="En rouge : expiré (le car ou le chauffeur ne peut pas être programmé). En orange : expire dans les 30 jours, ou vidange à faire (tous les 5 000 km)."
+                                   FontSize="12" Foreground="{StaticResource Discret}" TextWrapping="Wrap" />
+                    </StackPanel>
+                    <TextBlock DockPanel.Dock="Top" Text="Tout est en règle." Foreground="{StaticResource Vert}"
+                               Visibility="{Binding AucuneAlerte, Converter={StaticResource BoolVersVisible}}" />
+                    <ScrollViewer VerticalScrollBarVisibility="Auto">
+                        <ItemsControl ItemsSource="{Binding Alertes}">
+                            <ItemsControl.ItemTemplate>
+                                <DataTemplate>
+                                    <Border BorderBrush="{StaticResource Panneau2}" BorderThickness="0,1,0,0" Padding="0,9">
+                                        <Grid>
+                                            <Grid.ColumnDefinitions>
+                                                <ColumnDefinition Width="18" />
+                                                <ColumnDefinition Width="*" />
+                                                <ColumnDefinition Width="Auto" />
+                                                <ColumnDefinition Width="Auto" />
+                                            </Grid.ColumnDefinitions>
+                                            <Ellipse Width="10" Height="10" VerticalAlignment="Center">
+                                                <Ellipse.Style>
+                                                    <Style TargetType="Ellipse">
+                                                        <Setter Property="Fill" Value="{StaticResource Orange}" />
+                                                        <Style.Triggers>
+                                                            <DataTrigger Binding="{Binding Expire}" Value="True"><Setter Property="Fill" Value="{StaticResource Rouge}" /></DataTrigger>
+                                                        </Style.Triggers>
+                                                    </Style>
+                                                </Ellipse.Style>
+                                            </Ellipse>
+                                            <TextBlock Grid.Column="1" Text="{Binding Quoi}" FontWeight="SemiBold" Foreground="{StaticResource Texte}" VerticalAlignment="Center" />
+                                            <TextBlock Grid.Column="2" Text="{Binding Echeance}" FontSize="12" VerticalAlignment="Center" Margin="10,0">
+                                                <TextBlock.Style>
+                                                    <Style TargetType="TextBlock">
+                                                        <Setter Property="Foreground" Value="{StaticResource Or}" />
+                                                        <Style.Triggers>
+                                                            <DataTrigger Binding="{Binding Expire}" Value="True"><Setter Property="Foreground" Value="{StaticResource Rouge}" /></DataTrigger>
+                                                        </Style.Triggers>
+                                                    </Style>
+                                                </TextBlock.Style>
+                                            </TextBlock>
+                                            <Button Grid.Column="3" Content="{Binding Bouton}" Style="{StaticResource BoutonContour}" Height="32"
+                                                    Command="{Binding DataContext.AlerteCommand, RelativeSource={RelativeSource AncestorType=UserControl}}" CommandParameter="{Binding}" />
+                                        </Grid>
+                                    </Border>
+                                </DataTemplate>
+                            </ItemsControl.ItemTemplate>
+                        </ItemsControl>
+                    </ScrollViewer>
+                </DockPanel>
+            </Border>
+        </Grid>
+
         <!-- ============ FLOTTE DE L'AGENCE : bus et chauffeurs (ajouter, modifier, supprimer), seulement ceux de son agence ============ -->
         <ContentControl x:Name="ZoneFlotte" Grid.Row="1" Visibility="Collapsed" />
 
@@ -106,12 +197,16 @@
                         <RadioButton Style="{StaticResource Pastille}" GroupName="ClasseVoyage" Content="VIP" IsChecked="{Binding ClasseVip}" />
                     </UniformGrid>
 
-                    <TextBlock Text="4 · BUS" Style="{StaticResource Etiquette}" />
+                    <TextBlock Text="4 · BUS (grisé = papiers expirés ce jour-là)" Style="{StaticResource Etiquette}" />
+                    <TextBox Text="{Binding RechercheBus, UpdateSourceTrigger=PropertyChanged}" Height="36" Margin="0,0,0,8"
+                             ToolTip="Rechercher un bus : immatriculation ou modèle" />
                     <TextBlock Text="{Binding TexteFlotte}" Foreground="{StaticResource Ambre}" TextWrapping="Wrap" FontSize="12" Margin="0,0,0,6" />
-                    <ListBox Style="{StaticResource ListePuces}" ItemsSource="{Binding Vehicules}" SelectedItem="{Binding VehiculeChoisi}" Margin="0,0,0,10" />
+                    <ListBox Style="{StaticResource ListePucesFlotte}" ItemsSource="{Binding Vehicules}" SelectedItem="{Binding VehiculeChoisi}" Margin="0,0,0,10" />
 
                     <TextBlock Text="5 · CHAUFFEUR" Style="{StaticResource Etiquette}" />
-                    <ListBox Style="{StaticResource ListePuces}" ItemsSource="{Binding Chauffeurs}" SelectedItem="{Binding ChauffeurChoisi}" Margin="0,0,0,14" />
+                    <TextBox Text="{Binding RechercheChauffeur, UpdateSourceTrigger=PropertyChanged}" Height="36" Margin="0,0,0,8"
+                             ToolTip="Rechercher un chauffeur : nom, téléphone ou n° de permis" />
+                    <ListBox Style="{StaticResource ListePucesFlotte}" ItemsSource="{Binding Chauffeurs}" SelectedItem="{Binding ChauffeurChoisi}" Margin="0,0,0,14" />
 
                     <Button Content="Programmer le voyage" Style="{StaticResource BoutonPrincipal}" Command="{Binding ProgrammerCommand}" />
 
@@ -127,7 +222,7 @@
                     </TextBlock>
 
                     <TextBlock TextWrapping="Wrap" FontSize="12" Foreground="{StaticResource Discret}" Margin="0,16,0,0"
-                               Text="Le logiciel refuse un car ou un chauffeur déjà pris sur un autre voyage (aller-retour compris). Le voyage est en vente au guichet dès qu'il est programmé." />
+                               Text="Le logiciel refuse un car ou un chauffeur déjà pris sur un autre voyage (aller-retour compris), ou dont les papiers sont expirés (visite technique, assurance, permis). Le voyage est en vente au guichet dès qu'il est programmé." />
                 </StackPanel>
             </ScrollViewer>
         </Border>

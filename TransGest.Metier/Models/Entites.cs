@@ -51,6 +51,13 @@ public class Vehicule : EntiteBase
     public int Kilometrage { get; set; }            // augmente tout seul à chaque arrivée (distance de la ligne)
     public int KmDerniereVidange { get; set; }
     public int KmDepuisVidange => Math.Max(0, Kilometrage - KmDerniereVidange);
+    public string FinVisiteTexte => FinVisite?.ToString("dd/MM/yyyy") ?? "—";
+    public string FinAssuranceTexte => FinAssurance?.ToString("dd/MM/yyyy") ?? "—";
+    /// <summary>« En règle », « Visite expirée », « Assurance expirée » (affiché dans les listes).</summary>
+    public string EtatPapiers =>
+        FinVisite is DateTime v && v.Date < DateTime.Today ? "Visite expirée"
+        : FinAssurance is DateTime a && a.Date < DateTime.Today ? "Assurance expirée"
+        : FinVisite == null || FinAssurance == null ? "À renseigner" : "En règle";
 
     /// <summary>Nombre de sièges par rangée : 4 (2+2) en Standard, 3 (2+1) en VIP.</summary>
     public int SiegesParRangee => Type.SiegesParRangee;
@@ -66,6 +73,8 @@ public partial class Chauffeur : Personne
     public int AgenceId { get; set; }
     /// <summary>Date d'expiration du permis de conduire (catégorie D obligatoire pour un car).</summary>
     public DateTime? FinPermis { get; set; }
+    public string FinPermisTexte => FinPermis?.ToString("dd/MM/yyyy") ?? "—";
+    public string EtatPermis => FinPermis is DateTime p && p.Date < DateTime.Today ? "Permis expiré" : FinPermis == null ? "À renseigner" : "En règle";
     public override string ToString() => Nom;
 }
 

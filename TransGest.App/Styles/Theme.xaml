@@ -207,6 +207,44 @@
             </Setter>
         </Style>
 
+        <!-- Les puces des cars et chauffeurs à programmer : celles qui ont un papier expiré sont grisées et ne se choisissent pas -->
+        <Style x:Key="ListePucesFlotte" TargetType="ListBox" BasedOn="{StaticResource ListePuces}">
+            <Setter Property="ItemContainerStyle">
+                <Setter.Value>
+                    <Style TargetType="ListBoxItem">
+                        <Setter Property="Cursor" Value="Hand" />
+                        <Setter Property="IsEnabled" Value="{Binding Disponible}" />
+                        <Setter Property="ToolTip" Value="{Binding Etat}" />
+                        <Setter Property="Template">
+                            <Setter.Value>
+                                <ControlTemplate TargetType="ListBoxItem">
+                                    <Border x:Name="Puce" Background="{StaticResource Panneau2}" BorderBrush="{StaticResource Bordure2}" BorderThickness="1"
+                                            CornerRadius="9" Padding="10,7" Margin="0,0,6,6">
+                                        <ContentPresenter x:Name="Libelle" TextElement.Foreground="{StaticResource Texte2}" TextElement.FontSize="12" TextElement.FontWeight="SemiBold" />
+                                    </Border>
+                                    <ControlTemplate.Triggers>
+                                        <Trigger Property="IsMouseOver" Value="True">
+                                            <Setter TargetName="Puce" Property="BorderBrush" Value="{StaticResource Ambre}" />
+                                        </Trigger>
+                                        <Trigger Property="IsSelected" Value="True">
+                                            <Setter TargetName="Puce" Property="Background" Value="{StaticResource Ambre}" />
+                                            <Setter TargetName="Puce" Property="BorderBrush" Value="{StaticResource Ambre}" />
+                                            <Setter TargetName="Libelle" Property="TextElement.Foreground" Value="{StaticResource Blanc}" />
+                                        </Trigger>
+                                        <Trigger Property="IsEnabled" Value="False">
+                                            <Setter TargetName="Puce" Property="Opacity" Value="0.5" />
+                                            <Setter TargetName="Libelle" Property="TextElement.Foreground" Value="{StaticResource Rouge}" />
+                                            <Setter Property="Cursor" Value="No" />
+                                        </Trigger>
+                                    </ControlTemplate.Triggers>
+                                </ControlTemplate>
+                            </Setter.Value>
+                        </Setter>
+                    </Style>
+                </Setter.Value>
+            </Setter>
+        </Style>
+
         <!-- Une case chiffrée du haut -->
         <Style x:Key="Chiffre" TargetType="TextBlock">
             <Setter Property="FontFamily" Value="{StaticResource Mono}" />
