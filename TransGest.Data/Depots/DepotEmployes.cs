@@ -85,8 +85,19 @@ public class DepotEmployes : IRepository<Employe>
 
     // Version exigée par l'interface IRepository : elle ne reçoit pas de mot de passe, donc on la refuse.
     public string? Ajouter(Employe e) => "Un mot de passe est nécessaire : utilisez Ajouter(employé, motDePasse).";
-    // TODO Tracy : modifier le nom, le téléphone, l'agence et l'état Actif.
-    public string? Modifier(Employe e) => "Modifier un employé : pas encore fait (Tracy).";
+        /// <summary>Modifie le nom, le téléphone, l'agence et l'état actif d'un employé. Renvoie null si tout va bien, sinon le message d'erreur.</summary>
+    public string? Modifier(Employe e)
+    {
+        string? erreur = Verifier(e);
+        if (erreur != null) return erreur;
+        using var c = _db.Ouvrir();
+        int n = Executer(c, "UPDATE Employes SET Nom = @n, Telephone = @t, AgenceId = @a, Actif = @ac WHERE Id = @id",
+            ("@n", e.Nom.Trim()), ("@t", e.Telephone?.Trim() ?? ""),
+            ("@a", e.AgenceId > 0 ? (object)e.AgenceId : DBNull.Value), ("@ac", e.Actif ? 1 : 0), ("@id", e.Id));
+        if (n == 0) return "Employé introuvable.";
+        _db.Journaliser(c, $"Employé modifié : {e.Nom} ({e.Role})");
+        return null;
+    }
 
     // TODO Tracy : refuser si l'employé a déjà vendu (table Reservations, colonne VendeurId) : dans ce cas on le désactive.
     public string? Supprimer(int id) => "Supprimer un employé : pas encore fait (Tracy).";
