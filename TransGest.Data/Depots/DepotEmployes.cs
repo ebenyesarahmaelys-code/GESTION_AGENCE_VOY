@@ -45,6 +45,7 @@ public class DepotEmployes : IRepository<Employe>
             ("@h", MotDePasse.Hacher("admin123")), ("@r", (int)Role.Administrateur));
     }
 
+        /// <summary>Renvoie tous les employés, triés par nom.</summary>
     public List<Employe> Lister()
     {
         using var c = _db.Ouvrir();
