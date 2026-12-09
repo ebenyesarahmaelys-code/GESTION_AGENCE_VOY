@@ -29,7 +29,13 @@ public class DepotClients : IRepository<Client>
     }
 
     // >>> FONCTIONNALITE : TROUVER (Read)
-    public Client? Trouver(int id) => null; // TODO
+    public Client? Trouver(int id)
+    {
+        using var c = _db.Ouvrir();
+        using var cmd = Commande(c, SelectClients + "WHERE Id = @id", ("@id", id));
+        using var r = cmd.ExecuteReader();
+        return r.Read() ? Lire(r) : null;
+    }
 
     // >>> FONCTIONNALITE : AJOUTER (Create)
     public string? Ajouter(Client entite) => "Ajouter : pas encore fait.";
