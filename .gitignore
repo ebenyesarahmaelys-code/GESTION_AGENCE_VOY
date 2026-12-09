@@ -12,3 +12,6 @@ obj/
 # Divers
 *.log
 Thumbs.db
+# Setup : fichiers fabriqués (publier.ps1 et Inno Setup)
+setup/publish/
+setup/Output/
