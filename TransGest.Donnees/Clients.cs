@@ -63,11 +63,11 @@ public class DepotClients
         {
             if (Scalaire(c, "SELECT COUNT(*) FROM Clients WHERE Id = $id AND MotDePasseHash IS NOT NULL", null, ("$id", existant)) > 0)
                 return "Un compte existe déjà avec ce numéro. Connectez-vous.";
-            Executer(c, "UPDATE Clients SET Nom = $n, Cni = $c, Email = $e, MotDePasseHash = $h, Sel = $s, InscritLe = $d WHERE Id = $id", null,
+            Executer(c, "UPDATE Clients SET Nom = $n, NumeroCni = $c, Email = $e, MotDePasseHash = $h, Sel = $s, InscritLe = $d WHERE Id = $id", null,
                 ("$n", nom), ("$c", cni), ("$e", email), ("$h", hash), ("$s", sel), ("$d", Texte(DateTime.Now)), ("$id", existant));
             return null;
         }
-        Executer(c, "INSERT INTO Clients (Nom, Telephone, Cni, Email, MotDePasseHash, Sel, InscritLe) VALUES ($n, $t, $c, $e, $h, $s, $d)", null,
+        Executer(c, "INSERT INTO Clients (Nom, Telephone, NumeroCni, Email, MotDePasseHash, Sel, InscritLe) VALUES ($n, $t, $c, $e, $h, $s, $d)", null,
             ("$n", nom), ("$t", telephone), ("$c", cni), ("$e", email), ("$h", hash), ("$s", sel), ("$d", Texte(DateTime.Now)));
         return null;
     }
@@ -76,7 +76,7 @@ public class DepotClients
     {
         using var c = _db.Ouvrir();
         using var cmd = Commande(c, """
-            SELECT Id, Nom, Telephone, IFNULL(Cni, ''), IFNULL(Email, ''), MotDePasseHash, Sel
+            SELECT Id, Nom, Telephone, IFNULL(NumeroCni, ''), IFNULL(Email, ''), MotDePasseHash, Sel
             FROM Clients WHERE REPLACE(REPLACE(Telephone, ' ', ''), '-', '') = $t AND MotDePasseHash IS NOT NULL ORDER BY Id LIMIT 1
             """, null, ("$t", Normaliser(telephone)));
         using var r = cmd.ExecuteReader();

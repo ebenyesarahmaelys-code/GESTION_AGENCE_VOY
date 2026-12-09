@@ -9,6 +9,8 @@
     <Nullable>enable</Nullable>
     <AssemblyName>TransGest</AssemblyName>
     <RootNamespace>TransGest.App</RootNamespace>
+    <!-- Chaque projet référencé est déclaré ici (pas de référence « en cascade » qui oublierait l'alias equipe) -->
+    <DisableTransitiveProjectReferences>true</DisableTransitiveProjectReferences>
   </PropertyGroup>
   <ItemGroup>
     <!-- Petit serveur web intégré (Kestrel) : le téléphone du contrôleur sert de scanner. Inclus dans .NET, rien à télécharger. -->
@@ -29,5 +31,9 @@
   <ItemGroup>
     <ProjectReference Include="..\TransGest.Metier\TransGest.Metier.csproj" />
     <ProjectReference Include="..\TransGest.Donnees\TransGest.Donnees.csproj" />
+    <!-- Les dépôts de l'équipe (lignes, cars, chauffeurs, clients…). Alias « equipe » : leurs classes ont parfois le même nom
+         que celles de l'application (BaseDeDonnees, Ligne…), l'alias évite toute confusion. Voir Services/DepotsEquipe.cs -->
+    <ProjectReference Include="..\TransGest.Core\TransGest.Core.csproj" Aliases="equipe" />
+    <ProjectReference Include="..\TransGest.Data\TransGest.Data.csproj" Aliases="equipe" />
   </ItemGroup>
 </Project>

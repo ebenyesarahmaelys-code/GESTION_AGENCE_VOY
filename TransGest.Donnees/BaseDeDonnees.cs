@@ -145,6 +145,11 @@ public sealed class BaseDeDonnees
     /// <summary>Les voyages sans lettre d'embarquement en reçoivent une, dans l'ordre des heures de départ.</summary>
     private static void Migrer(MySqlConnection c)
     {
+        // Le n° de CNI du client s'appelle NumeroCni, comme dans le dépôt clients de l'équipe (TransGest.Data/Depots/DepotClients.cs).
+        // Une base créée avant (colonne « Cni ») est renommée toute seule, sans perdre les données.
+        if (Scalaire(c, "SELECT COUNT(*) FROM information_schema.COLUMNS WHERE TABLE_SCHEMA = DATABASE() AND TABLE_NAME = 'Clients' AND COLUMN_NAME = 'Cni'") > 0)
+            Executer(c, "ALTER TABLE Clients CHANGE Cni NumeroCni VARCHAR(50) NULL");
+
         var sansLettre = new List<(int Id, int Agence, string Jour)>();
         using (var cmd = Commande(c, "SELECT Id, AgenceId, substr(DateHeure, 1, 10) FROM Departs WHERE Lettre IS NULL ORDER BY DateHeure, Id", null))
         using (var r = cmd.ExecuteReader())
@@ -194,7 +199,7 @@ public sealed class BaseDeDonnees
             PRIMARY KEY (DepartId, Numero), FOREIGN KEY (DepartId) REFERENCES Departs(Id));
 
         CREATE TABLE IF NOT EXISTS Clients (
-            Id INT AUTO_INCREMENT PRIMARY KEY, Nom VARCHAR(150) NOT NULL, Telephone VARCHAR(30) NOT NULL, Cni VARCHAR(50), Email VARCHAR(150),
+            Id INT AUTO_INCREMENT PRIMARY KEY, Nom VARCHAR(150) NOT NULL, Telephone VARCHAR(30) NOT NULL, NumeroCni VARCHAR(50), Email VARCHAR(150),
             MotDePasseHash VARCHAR(200) NULL, Sel VARCHAR(200) NULL, InscritLe VARCHAR(19) NULL);
 
         CREATE TABLE IF NOT EXISTS Reservations (

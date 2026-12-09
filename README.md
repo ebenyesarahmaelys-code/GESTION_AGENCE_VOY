@@ -22,7 +22,7 @@ Plusieurs PC : voir `docs/INSTALLATION_RESEAU.md`.
 | `TransGest.App` | L'application WPF : un espace par rôle (guichet, chef d'agence, contrôleur, administrateur, client) |
 | `TransGest.Metier` | Les modèles (entités), la programmation orientée objet et les règles métier (tarifs, bagages, pénalités, fidélité) |
 | `TransGest.Donnees` | L'accès à la base MySQL utilisé par l'application : vente, réservations, planning, embarquement, rapports, statistiques |
-| `TransGest.Core` et `TransGest.Data` | La première couche du projet : un dépôt par entité qui implémente `IRepository<T>` (agences, lignes, cars, chauffeurs, départs, clients, employés) |
+| `TransGest.Core` et `TransGest.Data` | Les dépôts de l'équipe : un dépôt par entité qui implémente `IRepository<T>`. Les lignes, les cars, les chauffeurs et les clients sont enregistrés par ces dépôts (`TransGest.App/Services/DepotsEquipe.cs`) |
 | `docs` | Cahier des charges, modélisation UML, installation de la base et du réseau |
 
 ## Fonctionnalités

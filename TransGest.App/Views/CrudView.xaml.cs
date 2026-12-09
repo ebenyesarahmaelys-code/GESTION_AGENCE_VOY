@@ -79,11 +79,12 @@ public sealed class SectionLignes : SectionCrud
     public override string? Ajouter(Func<string, string> t, Func<string, object?> c)
     {
         if (c("depart") is not Agence d || c("arrivee") is not Agence a) return "Choisissez le poste de départ et le poste d'arrivée.";
-        return Lire(t, out int std, out int vip, out int duree) ?? Session.Admin.AjouterLigne(d.Id, a.Id, std, vip, duree, Admin);
+        return Lire(t, out int std, out int vip, out int duree) ?? DepotsEquipe.AjouterLigne(d.Id, a.Id, std, vip, duree);
     }
+    // Enregistrement par le dépôt des lignes de Tracy (TransGest.Data/Depots/DepotLignes.cs)
     public override string? Modifier(object l, Func<string, string> t, Func<string, object?> c) =>
-        Lire(t, out int std, out int vip, out int duree) ?? Session.Admin.ModifierLigne(((Ligne)l).Id, std, vip, duree, Admin);
-    public override string? Supprimer(object l) => Session.Admin.SupprimerLigne(((Ligne)l).Id, Admin);
+        Lire(t, out int std, out int vip, out int duree) ?? DepotsEquipe.ModifierLigne(((Ligne)l).Id, std, vip, duree);
+    public override string? Supprimer(object l) => DepotsEquipe.SupprimerLigne(((Ligne)l).Id);
     public override string Nom(object l) => l.ToString() ?? "";
 }
 
@@ -117,10 +118,11 @@ public sealed class SectionCars : SectionCrud
         return null;
     }
     public override string? Ajouter(Func<string, string> t, Func<string, object?> c) =>
-        Lire(t, c, out var classe, out int places, out int poste) ?? Session.Admin.AjouterVehicule(t("immat"), t("modele"), classe, places, poste, Admin);
+        Lire(t, c, out var classe, out int places, out int poste) ?? DepotsEquipe.AjouterCar(t("immat"), t("modele"), classe, places, poste);
+    // Enregistrement par le dépôt des cars de Louis (TransGest.Data/Depots/DepotVehicules.cs)
     public override string? Modifier(object l, Func<string, string> t, Func<string, object?> c) =>
-        Lire(t, c, out var classe, out int places, out int poste) ?? Session.Admin.ModifierVehicule(((Vehicule)l).Id, t("immat"), t("modele"), classe, places, poste, Admin);
-    public override string? Supprimer(object l) => Session.Admin.SupprimerVehicule(((Vehicule)l).Id, Admin);
+        Lire(t, c, out var classe, out int places, out int poste) ?? DepotsEquipe.ModifierCar(((Vehicule)l).Id, t("immat"), t("modele"), classe, places, poste);
+    public override string? Supprimer(object l) => DepotsEquipe.SupprimerCar(((Vehicule)l).Id);
     public override string Nom(object l) => ((Vehicule)l).Immatriculation;
 }
 
@@ -142,10 +144,11 @@ public sealed class SectionChauffeurs : SectionCrud
         return new() { ["nom"] = x.Nom, ["tel"] = x.Telephone, ["permis"] = x.NumeroPermis, ["poste"] = x.AgenceId };
     }
     public override string? Ajouter(Func<string, string> t, Func<string, object?> c) =>
-        c("poste") is Agence a ? Session.Admin.AjouterChauffeur(t("nom"), t("tel"), t("permis"), a.Id, Admin) : "Choisissez le poste du chauffeur.";
+        c("poste") is Agence a ? DepotsEquipe.AjouterChauffeur(t("nom"), t("tel"), t("permis"), a.Id) : "Choisissez le poste du chauffeur.";
+    // Enregistrement par le dépôt des chauffeurs de Louis (TransGest.Data/Depots/DepotChauffeurs.cs)
     public override string? Modifier(object l, Func<string, string> t, Func<string, object?> c) =>
-        c("poste") is Agence a ? Session.Admin.ModifierChauffeur(((Chauffeur)l).Id, t("nom"), t("tel"), t("permis"), a.Id, Admin) : "Choisissez le poste du chauffeur.";
-    public override string? Supprimer(object l) => Session.Admin.SupprimerChauffeur(((Chauffeur)l).Id, Admin);
+        c("poste") is Agence a ? DepotsEquipe.ModifierChauffeur(((Chauffeur)l).Id, t("nom"), t("tel"), t("permis"), a.Id) : "Choisissez le poste du chauffeur.";
+    public override string? Supprimer(object l) => DepotsEquipe.SupprimerChauffeur(((Chauffeur)l).Id);
     public override string Nom(object l) => ((Chauffeur)l).Nom;
 }
 
@@ -166,9 +169,10 @@ public sealed class SectionClients : SectionCrud
         var x = (Client)l;
         return new() { ["nom"] = x.Nom, ["tel"] = x.Telephone, ["cni"] = x.Cni, ["email"] = x.Email };
     }
-    public override string? Ajouter(Func<string, string> t, Func<string, object?> c) => Session.Admin.AjouterClient(t("nom"), t("tel"), t("cni"), t("email"), Admin);
-    public override string? Modifier(object l, Func<string, string> t, Func<string, object?> c) => Session.Admin.ModifierClient(((Client)l).Id, t("nom"), t("tel"), t("cni"), t("email"), Admin);
-    public override string? Supprimer(object l) => Session.Admin.SupprimerClient(((Client)l).Id, Admin);
+    // Enregistrement par le dépôt des clients de Tracy (TransGest.Data/Depots/DepotClients.cs) ; l'e-mail est ajouté par l'application
+    public override string? Ajouter(Func<string, string> t, Func<string, object?> c) => DepotsEquipe.AjouterClient(t("nom"), t("tel"), t("cni"), t("email"));
+    public override string? Modifier(object l, Func<string, string> t, Func<string, object?> c) => DepotsEquipe.ModifierClient(((Client)l).Id, t("nom"), t("tel"), t("cni"), t("email"));
+    public override string? Supprimer(object l) => DepotsEquipe.SupprimerClient(((Client)l).Id);
     public override string Nom(object l) => ((Client)l).Nom;
 }
 

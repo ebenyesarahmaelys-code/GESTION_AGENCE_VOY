@@ -138,8 +138,8 @@ public partial class DepotAdmin
     {
         using var c = _db.Ouvrir();
         using var cmd = Commande(c, """
-            SELECT Id, Nom, Telephone, IFNULL(Cni, ''), IFNULL(Email, '') FROM Clients
-            WHERE $t = '' OR Nom LIKE $like OR Telephone LIKE $like OR Cni LIKE $like
+            SELECT Id, Nom, Telephone, IFNULL(NumeroCni, ''), IFNULL(Email, '') FROM Clients
+            WHERE $t = '' OR Nom LIKE $like OR Telephone LIKE $like OR NumeroCni LIKE $like
             ORDER BY Nom LIMIT 500
             """, null, ("$t", recherche.Trim()), ("$like", "%" + recherche.Trim() + "%"));
         var liste = new List<Client>();
@@ -158,15 +158,36 @@ public partial class DepotAdmin
         return null;
     }
 
+    // ------------------------------------------------------------------
+    // Petites aides utilisées quand l'écran enregistre par les dépôts de l'équipe (App/Services/DepotsEquipe.cs)
+    // ------------------------------------------------------------------
+
+    /// <summary>Les règles de l'application pour un client (nom, téléphone, e-mail), vérifiées avant d'appeler le dépôt de l'équipe.</summary>
+    public static string? ControlerClient(string nom, string telephone, string email) => VerifierClient(nom, telephone, email);
+
+    /// <summary>Nombre de voyages déjà programmés avec ce car (un car qui a roulé garde sa classe et ses places).</summary>
+    public long VoyagesDuCar(int vehiculeId)
+    {
+        using var c = _db.Ouvrir();
+        return Scalaire(c, "SELECT COUNT(*) FROM Departs WHERE VehiculeId = $id", null, ("$id", vehiculeId));
+    }
+
+    /// <summary>L'e-mail du client (le dépôt de l'équipe ne gère que le nom, le téléphone et la CNI).</summary>
+    public void DefinirEmailClient(int clientId, string email)
+    {
+        using var c = _db.Ouvrir();
+        Executer(c, "UPDATE Clients SET Email = $e WHERE Id = $id", null, ("$e", email.Trim() == "" ? null : email.Trim()), ("$id", clientId));
+    }
+
     // >>> FONCTIONNALITE : AJOUTER UN CLIENT (saisie manuelle ou après le scan de la CNI)
     public string? AjouterClient(string nom, string telephone, string cni, string email, int adminId)
     {
         string? erreur = VerifierClient(nom, telephone, email);
         if (erreur != null) return erreur;
         using var c = _db.Ouvrir();
-        if (cni.Trim() != "" && Scalaire(c, "SELECT COUNT(*) FROM Clients WHERE Cni = $c", null, ("$c", cni.Trim())) > 0)
+        if (cni.Trim() != "" && Scalaire(c, "SELECT COUNT(*) FROM Clients WHERE NumeroCni = $c", null, ("$c", cni.Trim())) > 0)
             return "Un client avec ce numéro de CNI existe déjà.";
-        Executer(c, "INSERT INTO Clients (Nom, Telephone, Cni, Email) VALUES ($n, $t, $c, $e)", null,
+        Executer(c, "INSERT INTO Clients (Nom, Telephone, NumeroCni, Email) VALUES ($n, $t, $c, $e)", null,
             ("$n", nom.Trim()), ("$t", telephone.Trim()), ("$c", cni.Trim()), ("$e", email.Trim()));
         DepotAudit.Ajouter(c, null, adminId, $"Client ajouté : {nom.Trim()}", cni.Trim(), DateTime.Now);
         return null;
@@ -178,9 +199,9 @@ public partial class DepotAdmin
         string? erreur = VerifierClient(nom, telephone, email);
         if (erreur != null) return erreur;
         using var c = _db.Ouvrir();
-        if (cni.Trim() != "" && Scalaire(c, "SELECT COUNT(*) FROM Clients WHERE Cni = $c AND Id <> $id", null, ("$c", cni.Trim()), ("$id", clientId)) > 0)
+        if (cni.Trim() != "" && Scalaire(c, "SELECT COUNT(*) FROM Clients WHERE NumeroCni = $c AND Id <> $id", null, ("$c", cni.Trim()), ("$id", clientId)) > 0)
             return "Un autre client a déjà ce numéro de CNI.";
-        if (Executer(c, "UPDATE Clients SET Nom = $n, Telephone = $t, Cni = $c, Email = $e WHERE Id = $id", null,
+        if (Executer(c, "UPDATE Clients SET Nom = $n, Telephone = $t, NumeroCni = $c, Email = $e WHERE Id = $id", null,
                 ("$n", nom.Trim()), ("$t", telephone.Trim()), ("$c", cni.Trim()), ("$e", email.Trim()), ("$id", clientId)) == 0)
             return "Client introuvable.";
         DepotAudit.Ajouter(c, null, adminId, $"Client modifié : {nom.Trim()}", "", DateTime.Now);

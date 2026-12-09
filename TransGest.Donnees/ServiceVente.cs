@@ -129,7 +129,7 @@ public class ServiceVente
                 ?? (int)Scalaire(c, "SELECT Id FROM Clients WHERE Telephone = $t LIMIT 1", tx, ("$t", payeur.Telephone.Trim()));
             if (clientId == 0)
             {
-                Executer(c, "INSERT INTO Clients (Nom, Telephone, Cni) VALUES ($n, $t, $c)", tx,
+                Executer(c, "INSERT INTO Clients (Nom, Telephone, NumeroCni) VALUES ($n, $t, $c)", tx,
                     ("$n", payeur.Nom.Trim()), ("$t", payeur.Telephone.Trim()), ("$c", payeur.Cni.Trim()));
                 clientId = DernierId(c, tx);
             }
