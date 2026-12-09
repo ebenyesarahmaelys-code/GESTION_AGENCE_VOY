@@ -89,6 +89,12 @@ public partial class ClientWindow : Window
         MotDePasseInscription.Clear();
     }
 
+    /// <summary>Page de connexion : la ville cliquée s'affiche sur le panneau du car.</summary>
+    private void OnVilleClick(object sender, RoutedEventArgs e)
+    {
+        if (sender is System.Windows.Controls.Button { Content: string ville }) PanneauVille.Text = ville.ToUpperInvariant();
+    }
+
     private void OnOnglet(object sender, RoutedEventArgs e)
     {
         if (ZoneFidelite == null) return;   // pendant InitializeComponent

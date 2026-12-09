@@ -487,6 +487,8 @@ public class ClientViewModel : ViewModelBase
     public ICommand BilletProchainCommand { get; }
 
     public List<DestinationItem> Destinations { get; }
+    /// <summary>Les villes desservies (boutons de la page de connexion).</summary>
+    public List<string> VillesDestination => Destinations.Select(d => d.Ligne.Destination).Distinct().OrderBy(v => v).ToList();
     public string Bonjour => Session.Client == null ? "" : Langue.T("Bonjour ", "Hello ") + Session.Client.Nom.Split(' ')[0];
 
     private MonVoyageItem? _prochain;
