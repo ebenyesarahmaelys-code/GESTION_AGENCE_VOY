@@ -1,0 +1,41 @@
+<Window x:Class="TransGest.App.Views.MotDePasseOublieWindow"
+        xmlns="http://schemas.microsoft.com/winfx/2006/xaml/presentation"
+        xmlns:x="http://schemas.microsoft.com/winfx/2006/xaml"
+        Title="Mot de passe oublié" Width="440" SizeToContent="Height"
+        WindowStartupLocation="CenterOwner" ResizeMode="NoResize" ShowInTaskbar="False"
+        Background="{StaticResource Fond}">
+    <!-- >>> FONCTIONNALITE : MOT DE PASSE OUBLIÉ (espace voyageur) : 1) recevoir un code par e-mail  2) le taper avec le nouveau mot de passe -->
+    <Border Style="{StaticResource Carte}" Margin="16" Padding="24">
+        <StackPanel>
+            <TextBlock Text="Mot de passe oublié" FontSize="22" FontWeight="ExtraBold" Foreground="{StaticResource Texte}" Margin="0,0,0,6" />
+
+            <!-- Étape 1 : le téléphone du compte -->
+            <StackPanel x:Name="Etape1">
+                <TextBlock Text="Tapez le numéro de téléphone de votre compte. Nous envoyons un code à 6 chiffres à l'adresse e-mail enregistrée."
+                           TextWrapping="Wrap" Foreground="{StaticResource Texte2}" Margin="0,0,0,16" />
+                <TextBlock Text="TÉLÉPHONE" Style="{StaticResource Etiquette}" />
+                <TextBox x:Name="Telephone" Height="44" Margin="0,0,0,16" KeyDown="OnTelephoneKeyDown" />
+                <Button x:Name="BoutonEnvoyer" Content="Recevoir le code par e-mail" Style="{StaticResource BoutonPrincipal}" Height="44" Click="OnEnvoyer" />
+            </StackPanel>
+
+            <!-- Étape 2 : le code et le nouveau mot de passe -->
+            <StackPanel x:Name="Etape2" Visibility="Collapsed">
+                <TextBlock x:Name="TxtEnvoye" TextWrapping="Wrap" Foreground="{StaticResource Texte2}" Margin="0,0,0,16" />
+                <TextBlock Text="CODE REÇU (6 CHIFFRES)" Style="{StaticResource Etiquette}" />
+                <TextBox x:Name="Code" Height="44" MaxLength="6" FontFamily="{StaticResource Mono}" FontSize="20" HorizontalContentAlignment="Center"
+                         Margin="0,0,0,14" PreviewTextInput="OnChiffre" />
+                <TextBlock Text="NOUVEAU MOT DE PASSE (6 caractères minimum)" Style="{StaticResource Etiquette}" />
+                <PasswordBox x:Name="Nouveau" Margin="0,0,0,12" />
+                <TextBlock Text="CONFIRMER LE MOT DE PASSE" Style="{StaticResource Etiquette}" />
+                <PasswordBox x:Name="Confirmation" Margin="0,0,0,16" />
+                <Button Content="Changer mon mot de passe" Style="{StaticResource BoutonPrincipal}" Height="44" Click="OnChanger" />
+                <Button Content="Renvoyer un code" Style="{StaticResource BoutonContour}" Height="38" Margin="0,10,0,0" Click="OnEnvoyer" />
+            </StackPanel>
+
+            <TextBlock x:Name="TxtMessage" TextWrapping="Wrap" FontSize="13" Margin="0,14,0,0" Visibility="Collapsed" />
+            <TextBlock Text="Pas d'e-mail enregistré ou pas de réseau ? Présentez-vous au guichet avec votre CNI : l'agent vous donne un nouveau mot de passe."
+                       TextWrapping="Wrap" FontSize="12" Foreground="{StaticResource Discret}" Margin="0,16,0,0" />
+            <Button Content="Fermer" Style="{StaticResource BoutonContour}" Height="38" Margin="0,14,0,0" IsCancel="True" Click="OnFermer" />
+        </StackPanel>
+    </Border>
+</Window>
