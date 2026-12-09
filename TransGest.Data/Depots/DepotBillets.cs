@@ -18,6 +18,25 @@ public class DepotBillets
     // >>> FONCTIONNALITE : ÉMETTRE UN BILLET après le paiement
     public Billet? Emettre(int reservationId) => null; // TODO
 
+    // >>> FONCTIONNALITE : RETROUVER UN BILLET PAR RÉSERVATION
+    public Billet? TrouverParReservation(int reservationId)
+    {
+        using var c = _db.Ouvrir();
+        using var cmd = Commande(c, SelectBillets + "WHERE ReservationId = @rid", ("@rid", reservationId));
+        using var r = cmd.ExecuteReader();
+        return r.Read() ? Lire(r) : null;
+    }
+
+    // >>> FONCTIONNALITE : RETROUVER UN BILLET PAR SON NUMÉRO
+    public Billet? TrouverParNumero(string numero)
+    {
+        if (string.IsNullOrWhiteSpace(numero)) return null;
+        using var c = _db.Ouvrir();
+        using var cmd = Commande(c, SelectBillets + "WHERE Numero = @num", ("@num", numero.Trim().ToUpperInvariant()));
+        using var r = cmd.ExecuteReader();
+        return r.Read() ? Lire(r) : null;
+    }
+
     // >>> FONCTIONNALITE : HISTORIQUE DES VENTES entre deux dates (branche feature/historique-ventes)
     public List<Reservation> Ventes(DateTime debut, DateTime fin) => new(); // TODO
 
