@@ -31,6 +31,16 @@ Avant de commencer : installer WAMP et préparer la base (voir `docs/INSTALLATIO
 
 Dans chaque fichier, ce qu'il faut faire est écrit en commentaire (`TODO`). Dans le SQL, les paramètres s'écrivent `@nom`, et chaque ajout, modification ou suppression se note avec `_db.Journaliser(c, "...")` pour que l'admin le voie en direct. L'exemple complet à copier est `DepotAgences.cs`. Vous écrivez les classes et la logique ; Sarah fait les écrans et branche votre code.
 
+## Organisation actuelle du projet
+
+| Projet | Rôle |
+|---|---|
+| `TransGest.App` | L'application (les écrans) |
+| `TransGest.Metier` et `TransGest.Donnees` | Les modèles, les règles et la base de la version complète |
+| `TransGest.Core` et `TransGest.Data` | Vos classes et vos dépôts (`TransGest.Data/Depots`) |
+
+Vos dépôts sont branchés dans l'application par `TransGest.App/Services/DepotsEquipe.cs` : l'écran de gestion enregistre les lignes et les clients avec les dépôts de Tracy, les cars et les chauffeurs avec ceux de Louis. Ils travaillent dans la même base que l'application (`transgest_complet`). Les employés, les départs et les billets restent gérés par la version complète, car leurs tables y sont plus détaillées (plusieurs rôles par compte, places du car, passager et prix sur le billet).
+
 ## Les branches
 
 Une fonctionnalité = une branche = une Pull Request. Toutes les branches partent de main et reviennent dans main.
