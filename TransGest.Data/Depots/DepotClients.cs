@@ -18,6 +18,7 @@ public class DepotClients : IRepository<Client>
         "SELECT Id, Nom, IFNULL(Telephone,''), IFNULL(NumeroCni,'') FROM Clients ";
 
     // >>> FONCTIONNALITE : LISTER (Read)
+    /// <summary>Renvoie tous les clients, triés par nom.</summary>
     public List<Client> Lister()
     {
         using var c = _db.Ouvrir();
@@ -29,6 +30,7 @@ public class DepotClients : IRepository<Client>
     }
 
     // >>> FONCTIONNALITE : TROUVER (Read)
+    /// <summary>Cherche un client par son numéro ; renvoie null s'il n'existe pas.</summary>
     public Client? Trouver(int id)
     {
         using var c = _db.Ouvrir();
@@ -38,7 +40,7 @@ public class DepotClients : IRepository<Client>
     }
 
     // >>> FONCTIONNALITE : TROUVER PAR CNI (Read)
-    // Utilisé au guichet et par le scan de la CNI pour retrouver un client déjà enregistré.
+    /// <summary>Cherche un client par son numéro de CNI (guichet et scan de la CNI) ; renvoie null s'il n'existe pas ou si la CNI est vide.</summary>
     public Client? TrouverParCni(string numeroCni)
     {
         if (string.IsNullOrWhiteSpace(numeroCni)) return null;
@@ -49,6 +51,7 @@ public class DepotClients : IRepository<Client>
     }
 
     // >>> FONCTIONNALITE : AJOUTER (Create)
+    /// <summary>Ajoute un client après vérification, sans doublon de CNI. Renvoie null si tout va bien, sinon le message d'erreur.</summary>
     public string? Ajouter(Client cl)
     {
         string? erreur = Verifier(cl);
@@ -65,6 +68,7 @@ public class DepotClients : IRepository<Client>
     }
 
     // >>> FONCTIONNALITE : MODIFIER (Update)
+    /// <summary>Modifie un client existant, sans doublon de CNI. Renvoie null si tout va bien, sinon le message d'erreur.</summary>
     public string? Modifier(Client cl)
     {
         string? erreur = Verifier(cl);
@@ -82,6 +86,7 @@ public class DepotClients : IRepository<Client>
 
     // >>> FONCTIONNALITE : SUPPRIMER (Delete)
     // On refuse si le client a déjà des réservations, sinon on casserait l'historique des ventes.
+    /// <summary>Supprime un client, sauf s'il a des réservations. Renvoie null si tout va bien, sinon le message d'erreur.</summary>
     public string? Supprimer(int id)
     {
         using var c = _db.Ouvrir();
