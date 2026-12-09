@@ -68,16 +68,15 @@ public class DepotEmployes : IRepository<Employe>
     // TODO Tracy : refuser si l'employé a déjà vendu (table Reservations, colonne VendeurId) : dans ce cas on le désactive.
     public string? Supprimer(int id) => "Supprimer un employé : pas encore fait (Tracy).";
 
-    private static Employe Lire(MySqlConnector.MySqlDataReader r)
-
-        // Règles de validation d'un employé (renvoie null si tout est correct)
+    // Règles de validation d'un employé (renvoie null si tout est correct)
     private static string? Verifier(Employe e)
     {
         if (string.IsNullOrWhiteSpace(e.Nom)) return "Le nom de l'employé est obligatoire.";
         if (string.IsNullOrWhiteSpace(e.Login)) return "L'identifiant (login) est obligatoire.";
         return null;
     }
-    
+
+    private static Employe Lire(MySqlConnector.MySqlDataReader r)
     {
         var e = Employe.Creer((Role)r.GetInt32(5));
         e.Id = r.GetInt32(0);
