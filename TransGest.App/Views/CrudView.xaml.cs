@@ -52,8 +52,8 @@ public abstract class SectionCrud
 // ---------------------------------------------------------------- Postes
 public sealed class SectionPostes : SectionCrud
 {
-    public override string Titre => "Postes";
-    public override string Aide => "Les postes (gares) de la compagnie. Le code de 3 lettres est imprimé sur les billets : il ne se modifie pas.";
+    public override string Titre => "Villes desservies";
+    public override string Aide => "L'agence gère une seule entreprise : ici, ce sont seulement les villes (gares) où vont les lignes. Le code de 3 lettres est imprimé sur les billets : il ne se modifie pas.";
     public override (string Entete, string Chemin)[] Colonnes => new[] { ("Code", "Code"), ("Nom", "Nom"), ("Ville", "Ville") };
     public override Champ[] Champs() => new[] { new Champ("nom", "NOM (ex. Kribi — Centre)"), new Champ("ville", "VILLE"), new Champ("code", "CODE (3 LETTRES)", Mono: true) };
     public override System.Collections.IEnumerable Lister(string r) => Session.Admin.Agences();
@@ -113,7 +113,7 @@ public sealed class SectionCars : SectionCrud
     {
         new Champ("immat", "IMMATRICULATION", Mono: true), new Champ("modele", "MODÈLE (ex. Coaster)"),
         new Champ("type", "TYPE DE CAR", Types, "Description"), new Champ("places", "NOMBRE DE PLACES", Mono: true),
-        new Champ("poste", "POSTE", Postes(), "Ville"),
+        new Champ("poste", "GARE DE RATTACHEMENT", Postes(), "Ville"),
         new Champ("visite", "FIN DE LA VISITE TECHNIQUE (jj/mm/aaaa)", Mono: true), new Champ("assurance", "FIN DE L'ASSURANCE (jj/mm/aaaa)", Mono: true),
         new Champ("km", "KILOMÉTRAGE", Mono: true)
     };
@@ -173,7 +173,7 @@ public sealed class SectionChauffeurs : SectionCrud
         ("Fin du permis", "FinPermisTexte"), ("Permis", "EtatPermis") };
     public override Champ[] Champs() => new[]
     {
-        new Champ("nom", "NOM"), new Champ("tel", "TÉLÉPHONE"), new Champ("permis", "N° PERMIS", Mono: true), new Champ("poste", "POSTE", Postes(), "Ville"),
+        new Champ("nom", "NOM"), new Champ("tel", "TÉLÉPHONE"), new Champ("permis", "N° PERMIS", Mono: true), new Champ("poste", "GARE DE RATTACHEMENT", Postes(), "Ville"),
         new Champ("finpermis", "FIN DU PERMIS (jj/mm/aaaa)", Mono: true)
     };
     /// <summary>>>> RECHERCHE : nom, téléphone ou n° de permis.</summary>

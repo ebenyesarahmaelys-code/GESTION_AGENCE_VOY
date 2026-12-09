@@ -13,9 +13,9 @@
         <WrapPanel>
             <RadioButton x:Name="OngletAssistant" Style="{StaticResource Pastille}" GroupName="Onglet" Content="Assistant" IsChecked="True" Checked="OnOnglet" />
             <RadioButton x:Name="OngletRapports" Style="{StaticResource Pastille}" GroupName="Onglet" Content="Rapports des agences" Checked="OnOnglet" />
-            <RadioButton x:Name="OngletPromos" Style="{StaticResource Pastille}" GroupName="Onglet" Content="Promotions" Checked="OnOnglet" />
+            <RadioButton x:Name="OngletPromos" Style="{StaticResource Pastille}" GroupName="Onglet" Content="Promotions et fidélité" Checked="OnOnglet" />
             <RadioButton x:Name="OngletComptes" Style="{StaticResource Pastille}" GroupName="Onglet" Content="Comptes et rôles" Checked="OnOnglet" />
-            <RadioButton x:Name="OngletLignes" Style="{StaticResource Pastille}" GroupName="Onglet" Content="Postes, lignes et tarifs" Checked="OnOnglet" />
+            <RadioButton x:Name="OngletLignes" Style="{StaticResource Pastille}" GroupName="Onglet" Content="Lignes et tarifs" Checked="OnOnglet" />
             <RadioButton x:Name="OngletCars" Style="{StaticResource Pastille}" GroupName="Onglet" Content="Bus et chauffeurs" Checked="OnOnglet" />
             <RadioButton x:Name="OngletClients" Style="{StaticResource Pastille}" GroupName="Onglet" Content="Clients" Checked="OnOnglet" />
             <RadioButton x:Name="OngletRegles" Style="{StaticResource Pastille}" GroupName="Onglet" Content="Règles de vente" Checked="OnOnglet" />
@@ -158,7 +158,35 @@
             </Grid.ColumnDefinitions>
             <Border Style="{StaticResource Carte}" Margin="0,0,16,0">
                 <DockPanel>
-                    <TextBlock DockPanel.Dock="Top" Text="CODES PROMO" Style="{StaticResource Etiquette}" />
+                    <TextBlock DockPanel.Dock="Top" Text="PROMOTIONS · appliquées automatiquement au paiement, sans code" Style="{StaticResource Etiquette}" />
+                    <!-- Programme fidélité : réglable, appliqué tout seul (en ligne et au guichet) -->
+                    <Border DockPanel.Dock="Bottom" BorderBrush="{StaticResource Bordure}" BorderThickness="0,1,0,0" Padding="0,14,0,0" Margin="0,12,0,0">
+                        <StackPanel>
+                            <TextBlock Text="PROGRAMME FIDÉLITÉ" Style="{StaticResource Etiquette}" Foreground="{StaticResource Ambre}" />
+                            <TextBlock Text="Les points sont comptés tout seuls à chaque voyage payé. La réduction est appliquée au paiement, en ligne comme au guichet : le client n'a rien à saisir."
+                                       FontSize="12" Foreground="{StaticResource Discret}" TextWrapping="Wrap" Margin="0,0,0,10" />
+                            <UniformGrid Columns="4">
+                                <StackPanel Margin="0,0,10,0">
+                                    <TextBlock Text="POINTS PAR VOYAGE" Style="{StaticResource Etiquette}" />
+                                    <TextBox Text="{Binding FidPoints, UpdateSourceTrigger=PropertyChanged}" FontFamily="{StaticResource Mono}" />
+                                </StackPanel>
+                                <StackPanel Margin="0,0,10,0">
+                                    <TextBlock Text="PALIER 1 (POINTS)" Style="{StaticResource Etiquette}" />
+                                    <TextBox Text="{Binding FidPalier, UpdateSourceTrigger=PropertyChanged}" FontFamily="{StaticResource Mono}" />
+                                </StackPanel>
+                                <StackPanel Margin="0,0,10,0">
+                                    <TextBlock Text="RÉDUCTION (%)" Style="{StaticResource Etiquette}" />
+                                    <TextBox Text="{Binding FidPourcent, UpdateSourceTrigger=PropertyChanged}" FontFamily="{StaticResource Mono}" />
+                                </StackPanel>
+                                <StackPanel>
+                                    <TextBlock Text="VOYAGE GRATUIT À" Style="{StaticResource Etiquette}" />
+                                    <TextBox Text="{Binding FidGratuit, UpdateSourceTrigger=PropertyChanged}" FontFamily="{StaticResource Mono}" />
+                                </StackPanel>
+                            </UniformGrid>
+                            <TextBlock Text="{Binding ExempleFidelite}" FontSize="12" Foreground="{StaticResource Texte2}" TextWrapping="Wrap" Margin="0,10,0,10" />
+                            <Button Content="Enregistrer le programme" Style="{StaticResource BoutonPrincipal}" Height="42" HorizontalAlignment="Left" Command="{Binding EnregistrerFideliteCommand}" />
+                        </StackPanel>
+                    </Border>
                     <ScrollViewer VerticalScrollBarVisibility="Auto">
                         <ItemsControl ItemsSource="{Binding Promos}">
                             <ItemsControl.ItemTemplate>
@@ -190,18 +218,10 @@
                 <ScrollViewer VerticalScrollBarVisibility="Auto">
                     <StackPanel>
                         <TextBlock Text="CRÉER UNE PROMOTION" Style="{StaticResource Etiquette}" Foreground="{StaticResource Ambre}" Margin="0,0,0,14" />
-                        <UniformGrid Columns="2" Margin="0,0,0,12">
-                            <StackPanel Margin="0,0,8,0">
-                                <TextBlock Text="CODE (ex. NOEL15)" Style="{StaticResource Etiquette}" />
-                                <TextBox Text="{Binding PromoCode, UpdateSourceTrigger=PropertyChanged}" FontFamily="{StaticResource Mono}" CharacterCasing="Upper" />
-                            </StackPanel>
-                            <StackPanel>
-                                <TextBlock Text="RÉDUCTION (%)" Style="{StaticResource Etiquette}" />
-                                <TextBox Text="{Binding PromoPourcent, UpdateSourceTrigger=PropertyChanged}" FontFamily="{StaticResource Mono}" />
-                            </StackPanel>
-                        </UniformGrid>
-                        <TextBlock Text="NOM DE LA PROMOTION" Style="{StaticResource Etiquette}" />
+                        <TextBlock Text="NOM DE LA PROMOTION (ex. Fêtes de fin d'année)" Style="{StaticResource Etiquette}" />
                         <TextBox Text="{Binding PromoLibelle, UpdateSourceTrigger=PropertyChanged}" Margin="0,0,0,12" />
+                        <TextBlock Text="RÉDUCTION (%)" Style="{StaticResource Etiquette}" />
+                        <TextBox Text="{Binding PromoPourcent, UpdateSourceTrigger=PropertyChanged}" FontFamily="{StaticResource Mono}" Width="100" HorizontalAlignment="Left" Margin="0,0,0,12" />
                         <TextBlock Text="LIGNE" Style="{StaticResource Etiquette}" />
                         <ListBox Style="{StaticResource ListePuces}" ItemsSource="{Binding LignesPromo}" SelectedItem="{Binding LignePromo}" Margin="0,0,0,8" />
                         <TextBlock Text="CLASSE" Style="{StaticResource Etiquette}" />
@@ -213,7 +233,7 @@
                         <TextBlock Text="DURÉE (JOURS, À PARTIR D'AUJOURD'HUI)" Style="{StaticResource Etiquette}" />
                         <TextBox Text="{Binding PromoJours, UpdateSourceTrigger=PropertyChanged}" FontFamily="{StaticResource Mono}" Width="100" HorizontalAlignment="Left" Margin="0,0,0,16" />
                         <Button Content="Créer et annoncer la promotion" Style="{StaticResource BoutonPrincipal}" Command="{Binding CreerPromoCommand}" />
-                        <TextBlock Text="Les clients reçoivent une notification, et la promo s'affiche en bandeau à la caisse et chez les chefs d'agence."
+                        <TextBlock Text="Pas de code promo : dès sa création, la réduction s'applique toute seule aux billets concernés, en ligne et au guichet. Les clients reçoivent une notification, et la promo s'affiche à la caisse et chez le chef d'agence."
                                    TextWrapping="Wrap" FontSize="12" Foreground="{StaticResource Discret}" Margin="0,10,0,0" />
                     </StackPanel>
                 </ScrollViewer>
@@ -287,12 +307,6 @@
                         <TextBox Text="{Binding NouveauLogin, UpdateSourceTrigger=PropertyChanged}" FontFamily="{StaticResource Mono}" Margin="0,0,0,12" />
                         <TextBlock Text="{Binding LibelleMotDePasse}" Style="{StaticResource Etiquette}" TextWrapping="Wrap" />
                         <TextBox Text="{Binding NouveauMotDePasse, UpdateSourceTrigger=PropertyChanged}" FontFamily="{StaticResource Mono}" Margin="0,0,0,12" />
-                        <TextBlock Text="AGENCE" Style="{StaticResource Etiquette}" />
-                        <ListBox Style="{StaticResource ListePuces}" ItemsSource="{Binding Agences}" SelectedItem="{Binding AgenceCompte}" Margin="0,0,0,8">
-                            <ListBox.ItemTemplate>
-                                <DataTemplate><TextBlock Text="{Binding Ville}" /></DataTemplate>
-                            </ListBox.ItemTemplate>
-                        </ListBox>
                         <TextBlock Text="RÔLE" Style="{StaticResource Etiquette}" />
                         <ListBox Style="{StaticResource ListePuces}" ItemsSource="{Binding RolesPossibles}" SelectedItem="{Binding RoleChoisi}" Margin="0,0,0,14" />
                         <Button Content="Créer le compte" Style="{StaticResource BoutonPrincipal}" Command="{Binding CreerCompteCommand}"
@@ -310,7 +324,7 @@
         <Border x:Name="ZoneRegles" Grid.Row="2" Style="{StaticResource Carte}" Margin="0,8,0,0" Padding="24" Visibility="Collapsed"
                 HorizontalAlignment="Left" VerticalAlignment="Top" Width="720">
             <StackPanel>
-                <TextBlock Text="RÈGLES DE VENTE (toutes les agences)" Style="{StaticResource Etiquette}" Foreground="{StaticResource Ambre}" Margin="0,0,0,16" />
+                <TextBlock Text="RÈGLES DE VENTE" Style="{StaticResource Etiquette}" Foreground="{StaticResource Ambre}" Margin="0,0,0,16" />
                 <UniformGrid Columns="3">
                     <StackPanel Margin="0,0,14,14">
                         <TextBlock Text="BLOCAGE D'UN SIÈGE (MIN)" Style="{StaticResource Etiquette}" />
@@ -331,6 +345,14 @@
                     <StackPanel Margin="0,0,14,14">
                         <TextBlock Text="REMBOURSÉ À L'ANNULATION (%)" Style="{StaticResource Etiquette}" />
                         <TextBox Text="{Binding Remboursement, UpdateSourceTrigger=PropertyChanged}" FontFamily="{StaticResource Mono}" />
+                    </StackPanel>
+                    <StackPanel Margin="0,0,14,14">
+                        <TextBlock Text="COLIS : FORFAIT JUSQU'À 5 KG (FCFA)" Style="{StaticResource Etiquette}" />
+                        <TextBox Text="{Binding ColisForfait, UpdateSourceTrigger=PropertyChanged}" FontFamily="{StaticResource Mono}" />
+                    </StackPanel>
+                    <StackPanel Margin="0,0,14,14">
+                        <TextBlock Text="COLIS : PAR KG EN PLUS (FCFA)" Style="{StaticResource Etiquette}" />
+                        <TextBox Text="{Binding ColisPrixKg, UpdateSourceTrigger=PropertyChanged}" FontFamily="{StaticResource Mono}" />
                     </StackPanel>
                 </UniformGrid>
                 <Button Content="Enregistrer les règles" Style="{StaticResource BoutonPrincipal}" Command="{Binding EnregistrerReglesCommand}" HorizontalAlignment="Left" Margin="0,6,0,0" />
