@@ -63,10 +63,26 @@ public class DepotEmployes : IRepository<Employe>
         using var r = cmd.ExecuteReader();
         return r.Read() ? Lire(r) : null;
     }
-    // TODO Tracy : créer un compte. Le login est unique (en minuscules), le mot de passe passe par MotDePasse.Hacher(...).
-    // Attention : le mot de passe en clair n'est pas dans Employe ; ajoutez une méthode Ajouter(Employe e, string motDePasse).
-    public string? Ajouter(Employe e) => "Ajouter un employé : pas encore fait (Tracy).";
+       /// <summary>Crée un compte employé : le mot de passe est haché avant l'enregistrement.</summary>
+    public string? Ajouter(Employe e, string motDePasse)
+    {
+        string? erreur = Verifier(e);
+        if (erreur != null) return erreur;
+        if (string.IsNullOrWhiteSpace(motDePasse) || motDePasse.Length < 6)
+            return "Le mot de passe doit contenir au moins 6 caractères.";
+        using var c = _db.Ouvrir();
+        string login = e.Login.Trim().ToLowerInvariant();
+        Executer(c, "INSERT INTO Employes (Nom, Telephone, Login, MotDePasseHash, Role, AgenceId, Actif) VALUES (@n, @t, @l, @h, @r, @a, @ac)",
+            ("@n", e.Nom.Trim()), ("@t", e.Telephone?.Trim() ?? ""), ("@l", login), ("@h", MotDePasse.Hacher(motDePasse)),
+            ("@r", (int)e.Role), ("@a", e.AgenceId > 0 ? (object)e.AgenceId : DBNull.Value), ("@ac", e.Actif ? 1 : 0));
+        e.Id = (int)DernierId(c);
+        e.Login = login;
+        _db.Journaliser(c, $"Employé ajouté : {e.Nom} ({e.Role})");
+        return null;
+    }
 
+    // Version exigée par l'interface IRepository : elle ne reçoit pas de mot de passe, donc on la refuse.
+    public string? Ajouter(Employe e) => "Un mot de passe est nécessaire : utilisez Ajouter(employé, motDePasse).";
     // TODO Tracy : modifier le nom, le téléphone, l'agence et l'état Actif.
     public string? Modifier(Employe e) => "Modifier un employé : pas encore fait (Tracy).";
 
