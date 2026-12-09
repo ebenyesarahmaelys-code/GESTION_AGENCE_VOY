@@ -99,8 +99,22 @@ public class DepotEmployes : IRepository<Employe>
         return null;
     }
 
-    // TODO Tracy : refuser si l'employé a déjà vendu (table Reservations, colonne VendeurId) : dans ce cas on le désactive.
-    public string? Supprimer(int id) => "Supprimer un employé : pas encore fait (Tracy).";
+       /// <summary>Supprime un employé. S'il a déjà vendu des billets, on le désactive au lieu de le supprimer, pour garder l'historique des ventes.</summary>
+    public string? Supprimer(int id)
+    {
+        using var c = _db.Ouvrir();
+        if (id == _db.UtilisateurId) return "Vous ne pouvez pas supprimer votre propre compte.";
+        if (Compter(c, "SELECT COUNT(*) FROM Employes WHERE Id = @id", ("@id", id)) == 0) return "Employé introuvable.";
+        if (Compter(c, "SELECT COUNT(*) FROM Reservations WHERE VendeurId = @id", ("@id", id)) > 0)
+        {
+            Executer(c, "UPDATE Employes SET Actif = 0 WHERE Id = @id", ("@id", id));
+            _db.Journaliser(c, $"Employé désactivé (n°{id}) : il a déjà vendu des billets");
+            return "Cet employé a déjà vendu des billets : il a été désactivé au lieu d'être supprimé.";
+        }
+        Executer(c, "DELETE FROM Employes WHERE Id = @id", ("@id", id));
+        _db.Journaliser(c, $"Employé supprimé (n°{id})");
+        return null;
+    }
 
     // Règles de validation d'un employé (renvoie null si tout est correct)
     private static string? Verifier(Employe e)
