@@ -1,46 +1,44 @@
 <Window x:Class="TransGest.App.Views.MainWindow"
         xmlns="http://schemas.microsoft.com/winfx/2006/xaml/presentation"
         xmlns:x="http://schemas.microsoft.com/winfx/2006/xaml"
-        Title="TransGest" Width="1280" Height="780" WindowStartupLocation="CenterScreen"
-        Background="{StaticResource Fond}">
-    <!-- >>> FONCTIONNALITE : FENÊTRE PRINCIPALE (Sarah, feature/interface)
-         Menu latéral selon le rôle, barre du haut avec le titre de l'écran, zone centrale. -->
+        xmlns:local="clr-namespace:TransGest.App.Views"
+        Title="TransGest" Width="1360" Height="880" MinWidth="1100" MinHeight="700"
+        WindowStartupLocation="CenterScreen" WindowState="Maximized"
+        Background="{StaticResource Fond}" FontFamily="Segoe UI">
+    <!-- La coque commune : barre du haut + l'espace du rôle au centre (Guichet, Pilotage…) -->
     <DockPanel>
-        <!-- Menu latéral -->
-        <Border DockPanel.Dock="Left" Width="236" Background="{StaticResource Panneau}" BorderBrush="{StaticResource Bordure}" BorderThickness="0,0,1,0">
-            <DockPanel Margin="16,20,16,16">
-                <StackPanel DockPanel.Dock="Top" Orientation="Horizontal" Margin="4,0,0,24">
-                    <Border Width="38" Height="38" CornerRadius="10" Background="{StaticResource Ambre}">
-                        <TextBlock Text="TG" FontWeight="Bold" Foreground="{StaticResource Blanc}" HorizontalAlignment="Center" VerticalAlignment="Center" />
-                    </Border>
-                    <TextBlock Text="TransGest" FontSize="19" FontWeight="Bold" Foreground="{StaticResource Texte}" VerticalAlignment="Center" Margin="10,0,0,0" />
-                </StackPanel>
-
-                <!-- Utilisateur connecté, en bas -->
-                <Border DockPanel.Dock="Bottom" Background="{StaticResource Panneau2}" CornerRadius="12" Padding="12">
-                    <StackPanel>
-                        <TextBlock x:Name="TxtNom" FontWeight="SemiBold" Foreground="{StaticResource Texte}" TextTrimming="CharacterEllipsis" />
-                        <TextBlock x:Name="TxtRole" FontSize="12" Foreground="{StaticResource Discret}" Margin="0,2,0,10" />
-                        <Button Content="Déconnexion" Style="{StaticResource BoutonContour}" Height="34" Click="OnDeconnexion" />
-                    </StackPanel>
+        <Border DockPanel.Dock="Top" BorderBrush="{StaticResource Bordure}" BorderThickness="0,0,0,1" Padding="24,10">
+            <DockPanel>
+                <Border Width="30" Height="30" CornerRadius="8" Background="{StaticResource Ambre}" />
+                <TextBlock Text="TransGest" FontSize="18" FontWeight="Bold" Foreground="{StaticResource Texte}" VerticalAlignment="Center" Margin="10,0,0,0" />
+                <Border Background="{StaticResource Ambre}" CornerRadius="8" Padding="14,7" Margin="20,0,0,0" VerticalAlignment="Center">
+                    <TextBlock x:Name="TitreEspace" Text="Vendre" FontWeight="Bold" Foreground="{StaticResource Fond}" />
                 </Border>
 
-                <TextBlock DockPanel.Dock="Top" Text="MENU" Style="{StaticResource Etiquette}" Margin="6,0,0,8" />
-                <ScrollViewer VerticalScrollBarVisibility="Auto">
-                    <StackPanel x:Name="Menu" />
-                </ScrollViewer>
+                <StackPanel DockPanel.Dock="Right" Orientation="Horizontal" VerticalAlignment="Center">
+                    <local:Cloche x:Name="Notifications" Margin="0,0,16,0" VerticalAlignment="Center" />
+                    <TextBlock x:Name="Agence" Foreground="{StaticResource Discret}" VerticalAlignment="Center" Margin="0,0,14,0" />
+                    <Border Background="{StaticResource Panneau2}" BorderBrush="{StaticResource Bordure}" BorderThickness="1" CornerRadius="14" Padding="12,5" VerticalAlignment="Center">
+                        <TextBlock x:Name="Utilisateur" Foreground="{StaticResource Texte}" FontSize="13" />
+                    </Border>
+                    <TextBlock x:Name="Horloge" FontFamily="{StaticResource Mono}" FontSize="18" FontWeight="Bold" Foreground="{StaticResource Ambre}" VerticalAlignment="Center" Margin="16,0" />
+                    <Button Content="Déconnexion" Style="{StaticResource BoutonContour}" Click="OnDeconnexionClick" />
+                </StackPanel>
+                <Border />
             </DockPanel>
         </Border>
 
-        <!-- Barre du haut -->
-        <Border DockPanel.Dock="Top" Background="{StaticResource Panneau}" BorderBrush="{StaticResource Bordure}" BorderThickness="0,0,0,1" Padding="28,16">
+        <!-- Bandeau des promotions en cours (caisse et chef d'agence) -->
+        <Border x:Name="BandeauPromo" DockPanel.Dock="Top" Background="{StaticResource AmbreFonce}" BorderBrush="{StaticResource Ambre}"
+                BorderThickness="0,0,0,1" Padding="24,8" Visibility="Collapsed">
             <DockPanel>
-                <TextBlock x:Name="TxtDate" DockPanel.Dock="Right" Foreground="{StaticResource Discret}" VerticalAlignment="Center" />
-                <TextBlock x:Name="TxtTitre" FontSize="20" FontWeight="SemiBold" Foreground="{StaticResource Texte}" />
+                <Border Background="{StaticResource Ambre}" CornerRadius="6" Padding="8,2" Margin="0,0,12,0" VerticalAlignment="Center">
+                    <TextBlock Text="PROMO" FontWeight="Bold" FontSize="11" Foreground="{StaticResource Fond}" />
+                </Border>
+                <TextBlock x:Name="TextePromo" Foreground="{StaticResource Ambre}" FontWeight="SemiBold" VerticalAlignment="Center" TextTrimming="CharacterEllipsis" />
             </DockPanel>
         </Border>
 
-        <!-- Zone centrale : l'écran choisi -->
-        <ContentControl x:Name="Contenu" Margin="28,22" />
+        <ContentControl x:Name="Espace" />
     </DockPanel>
 </Window>

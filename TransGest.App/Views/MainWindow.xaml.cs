@@ -1,80 +1,75 @@
 using System.Windows;
-using System.Windows.Controls;
+using System.Windows.Threading;
+using TransGest.App.Services;
+using TransGest.Core.Models;
 
 namespace TransGest.App.Views;
 
+/// <summary>
+/// La fenêtre principale : elle affiche l'espace qui correspond au RÔLE ACTIF de la session.
+/// Caissier → Guichet (vendre + historique). Chef d'agence → Pilotage (programmer les voyages). Les autres arrivent ensuite.
+/// </summary>
 public partial class MainWindow : Window
 {
+    private readonly DispatcherTimer _horloge = new() { Interval = TimeSpan.FromSeconds(1) };
+    private bool _deconnexion;
+
     public MainWindow()
     {
         InitializeComponent();
         var u = Session.Utilisateur!;
-        TxtNom.Text = u.Nom;
-        TxtRole.Text = u.Role.ToString();
-        TxtDate.Text = DateTime.Now.ToString("dddd d MMMM yyyy", new System.Globalization.CultureInfo("fr-FR"));
-        ConstruireMenu();
-    }
+        Utilisateur.Text = $"{u.Nom} · {Session.NomRole(Session.RoleActif)}";
+        Agence.Text = u.Agence?.Nom ?? "";
+        Title = $"TransGest — {Session.NomRole(Session.RoleActif)}";
 
-    // >>> FONCTIONNALITE : MENU SELON LE RÔLE
-    // POLYMORPHISME : PeutFaire() et EcranAccueil sont différents pour un Caissier, un Administrateur...
-    private void ConstruireMenu()
-    {
-        var u = Session.Utilisateur!;
-        Ajouter("Accueil", () => new AccueilView(u));
-        if (u.PeutFaire("vendre")) Ajouter("Guichet", () => new GuichetView());
-        if (u.PeutFaire("planifier")) Ajouter("Départs", () => new BientotView("Départs", "Créer et clôturer les départs (Louis)."));
-        if (u.PeutFaire("embarquer")) Ajouter("Embarquement", () => new BientotView("Embarquement", "Contrôle des billets (bonus)."));
-        if (u.PeutFaire("statistiques")) Ajouter("Tableau de bord", () => new BientotView("Tableau de bord", "Ventes et remplissage (bonus)."));
-        if (u.PeutFaire("statistiques") || u.PeutFaire("administrer")) Ajouter("Activité en direct", () => new ActiviteView());
-        if (u.PeutFaire("administrer"))
+        _horloge.Tick += (_, _) => Horloge.Text = DateTime.Now.ToString("HH:mm:ss");
+        _horloge.Start();
+        Horloge.Text = DateTime.Now.ToString("HH:mm:ss");
+
+        // Chaque rôle a SON espace (contrôle d'accès : le rôle vient de la session, pas d'un choix libre)
+        (TitreEspace.Text, Espace.Content) = Session.RoleActif switch
         {
-            Ajouter("Agences", () => new AgencesView());
-            Ajouter("Lignes", () => new BientotView("Lignes", "CRUD des lignes (Tracy)."));
-            Ajouter("Employés", () => new BientotView("Employés", "CRUD des employés (Tracy)."));
-            Ajouter("Cars", () => new BientotView("Cars", "CRUD des cars (Louis)."));
-            Ajouter("Chauffeurs", () => new BientotView("Chauffeurs", "CRUD des chauffeurs (Louis)."));
-            Ajouter("Clients", () => new BientotView("Clients", "CRUD des clients (Ompiba)."));
+            Role.Caissier => ("Guichet", (object)new GuichetView()),
+            Role.ChefAgence => ("Pilotage · Voyages", new PilotageView()),
+            Role.Controleur => ("Embarquement", new EmbarquementView()),
+            _ => ("Administration", new GestionView())
+        };
+
+        // La cloche : notifications du rôle et de l'agence de l'employé
+        Notifications.Configurer(() => Session.Communication.PourEmploye(u, Session.RoleActif), $"U{u.Id}");
+        // Les promotions en cours s'affichent à la caisse et chez le chef d'agence
+        if (Session.RoleActif is Role.Caissier or Role.ChefAgence)
+        {
+            AfficherPromos();
+            Session.Surveillance.DonneesModifiees += AfficherPromos;
         }
-        // Écran d'accueil propre au rôle
-        Ouvrir(null, "Accueil", new AccueilView(u));
+
+        Closing += (_, _) =>
+        {
+            Session.Surveillance.DonneesModifiees -= AfficherPromos;
+            _horloge.Stop();
+            (Espace.Content as IFermable)?.Fermer();   // ex. le guichet libère ses sièges verrouillés
+            Session.Fermer();
+        };
+        Closed += (_, _) => { if (!_deconnexion) Application.Current.Shutdown(); };
     }
 
-    private Button? _actif;
-
-    /// <summary>Ajoute un bouton au menu latéral. Le bouton cliqué est mis en évidence (Tag = "actif").</summary>
-    private void Ajouter(string titre, Func<UserControl> ecran)
+    private void AfficherPromos()
     {
-        var b = new Button { Content = titre, Style = (Style)FindResource("BoutonMenu") };
-        b.Click += (_, _) => Ouvrir(b, titre, ecran());
-        Menu.Children.Add(b);
+        var promos = Session.Communication.PromotionsEnCours(DateTime.Now);
+        BandeauPromo.Visibility = promos.Count > 0 ? Visibility.Visible : Visibility.Collapsed;
+        TextePromo.Text = string.Join("     ·     ", promos.Select(p => $"{p.Libelle} : {p.Resume}"));
     }
 
-    private void Ouvrir(Button? bouton, string titre, UserControl ecran)
+    private void OnDeconnexionClick(object sender, RoutedEventArgs e)
     {
-        if (Contenu.Content is IFermable ancien) ancien.Fermer();
-        if (_actif != null) _actif.Tag = null;
-        _actif = bouton;
-        if (bouton != null) bouton.Tag = "actif";
-        TxtTitre.Text = titre;
-        Contenu.Content = ecran;
-    }
-
-    private void OnDeconnexion(object sender, RoutedEventArgs e)
-    {
-        Session.Utilisateur = null;
+        _deconnexion = true;
         new LoginWindow().Show();
         Close();
     }
-
-    // Fermer la fenêtre avec la croix (sans se déconnecter) quitte l'application.
-    protected override void OnClosed(EventArgs e)
-    {
-        base.OnClosed(e);
-        if (Session.Utilisateur != null) Application.Current.Shutdown();
-    }
 }
 
-/// <summary>Un écran qui doit libérer quelque chose quand on le quitte (minuteur, abonnement…).</summary>
+/// <summary>Un espace qui doit faire du ménage quand on le quitte.</summary>
 public interface IFermable
 {
     void Fermer();
