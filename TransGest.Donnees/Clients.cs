@@ -1,0 +1,124 @@
+using System.Text.RegularExpressions;
+using TransGest.Core.Models;
+using TransGest.Core.Services;
+using static TransGest.Data.BaseDeDonnees;
+
+namespace TransGest.Data;
+
+/// <summary>Un billet du client, pour « Mes voyages ».</summary>
+public record VoyageClient(int BilletId, int ReservationId, int DepartId, string Numero, string Trajet, DateTime Depart, int Vague, int Siege,
+    string Passager, Classe Classe, int Prix, StatutBillet Statut, string Canal, MoyenPaiement Moyen, string Code, bool Confirmee, string Lettre)
+{
+    /// <summary>Le code à donner au contrôleur à l'embarquement (ex. A33).</summary>
+    public string CodeEmbarquement => $"{Lettre}{Siege:00}";
+}
+
+/// <summary>
+/// L'ESPACE CLIENT (voyageur) : créer son compte, se connecter avec son téléphone, chercher un voyage,
+/// retrouver ses billets (ceux achetés en ligne ET ceux achetés au guichet avec le même numéro).
+/// </summary>
+public class DepotClients
+{
+    private readonly BaseDeDonnees _db;
+    public DepotClients(BaseDeDonnees db) => _db = db;
+
+    /// <summary>Points fidélité d'un client : 1 point par 1 000 FCFA de billets non annulés.</summary>
+    public int Points(int clientId)
+    {
+        using var c = _db.Ouvrir();
+        return Points(c, null, clientId);
+    }
+
+    internal static int Points(MySqlConnector.MySqlConnection c, MySqlConnector.MySqlTransaction? tx, int clientId) =>
+        Tarifs.Points((int)Scalaire(c, "SELECT IFNULL(SUM(b.Prix), 0) FROM Billets b JOIN Reservations r ON r.Id = b.ReservationId WHERE r.ClientId = $c AND b.Statut <> $a",
+            tx, ("$c", clientId), ("$a", (int)StatutBillet.Annule)));
+
+    /// <summary>Points du client qui a ce téléphone (même recherche que la vente au guichet). 0 si inconnu.</summary>
+    public int PointsParTelephone(string telephone)
+    {
+        if (string.IsNullOrWhiteSpace(telephone)) return 0;
+        using var c = _db.Ouvrir();
+        int id = (int)Scalaire(c, "SELECT Id FROM Clients WHERE Telephone = $t LIMIT 1", null, ("$t", telephone.Trim()));
+        return id == 0 ? 0 : Points(c, null, id);
+    }
+
+    /// <summary>Le téléphone sert d'identifiant : on garde seulement les chiffres (ex. « 6 77 12 34 56 » → 677123456).</summary>
+    public static string Normaliser(string telephone) => Regex.Replace(telephone ?? "", @"\D", "");
+
+    /// <summary>
+    /// Crée le compte. Si ce téléphone a déjà acheté au guichet (client sans mot de passe), on ACTIVE ce client :
+    /// il retrouve ainsi tous ses anciens billets.
+    /// </summary>
+    public string? Inscrire(string nom, string telephone, string cni, string email, string motDePasse)
+    {
+        nom = nom.Trim(); telephone = Normaliser(telephone); cni = cni.Trim(); email = email.Trim();
+        if (nom == "") return "Le nom est obligatoire.";
+        if (!Regex.IsMatch(telephone, @"^6\d{8}$")) return "Numéro de téléphone camerounais attendu : 9 chiffres commençant par 6.";
+        if (motDePasse.Length < 6) return "Le mot de passe doit faire au moins 6 caractères.";
+
+        using var c = _db.Ouvrir();
+        var (hash, sel) = MotDePasse.Creer(motDePasse);
+        long existant = Scalaire(c, "SELECT Id FROM Clients WHERE REPLACE(REPLACE(Telephone, ' ', ''), '-', '') = $t ORDER BY Id LIMIT 1", null, ("$t", telephone));
+        if (existant > 0)
+        {
+            if (Scalaire(c, "SELECT COUNT(*) FROM Clients WHERE Id = $id AND MotDePasseHash IS NOT NULL", null, ("$id", existant)) > 0)
+                return "Un compte existe déjà avec ce numéro. Connectez-vous.";
+            Executer(c, "UPDATE Clients SET Nom = $n, Cni = $c, Email = $e, MotDePasseHash = $h, Sel = $s, InscritLe = $d WHERE Id = $id", null,
+                ("$n", nom), ("$c", cni), ("$e", email), ("$h", hash), ("$s", sel), ("$d", Texte(DateTime.Now)), ("$id", existant));
+            return null;
+        }
+        Executer(c, "INSERT INTO Clients (Nom, Telephone, Cni, Email, MotDePasseHash, Sel, InscritLe) VALUES ($n, $t, $c, $e, $h, $s, $d)", null,
+            ("$n", nom), ("$t", telephone), ("$c", cni), ("$e", email), ("$h", hash), ("$s", sel), ("$d", Texte(DateTime.Now)));
+        return null;
+    }
+
+    public Client? Connecter(string telephone, string motDePasse)
+    {
+        using var c = _db.Ouvrir();
+        using var cmd = Commande(c, """
+            SELECT Id, Nom, Telephone, IFNULL(Cni, ''), IFNULL(Email, ''), MotDePasseHash, Sel
+            FROM Clients WHERE REPLACE(REPLACE(Telephone, ' ', ''), '-', '') = $t AND MotDePasseHash IS NOT NULL ORDER BY Id LIMIT 1
+            """, null, ("$t", Normaliser(telephone)));
+        using var r = cmd.ExecuteReader();
+        if (!r.Read() || !MotDePasse.Verifier(motDePasse, r.GetString(5), r.GetString(6))) return null;
+        return new Client { Id = r.GetInt32(0), Nom = r.GetString(1), Telephone = r.GetString(2), Cni = r.GetString(3), Email = r.GetString(4) };
+    }
+
+    /// <summary>Les voyages encore en vente sur une ligne (ville de départ → ville d'arrivée) un jour donné.</summary>
+    public List<Depart> Rechercher(int agenceDepart, int agenceArrivee, DateTime jour, DateTime maintenant)
+    {
+        using var c = _db.Ouvrir();
+        var ids = new List<int>();
+        using (var cmd = Commande(c, """
+            SELECT d.Id FROM Departs d JOIN Lignes l ON l.Id = d.LigneId
+            WHERE l.AgenceDepartId = $a AND l.AgenceArriveeId = $b AND d.Statut = 0
+              AND d.DateHeure >= $debut AND d.DateHeure < $fin AND d.DateHeure > $m
+            ORDER BY d.DateHeure
+            """, null, ("$a", agenceDepart), ("$b", agenceArrivee), ("$debut", Texte(jour.Date)), ("$fin", Texte(jour.Date.AddDays(1))), ("$m", Texte(maintenant))))
+        using (var r = cmd.ExecuteReader())
+            while (r.Read()) ids.Add(r.GetInt32(0));
+        var depots = new DepotDeparts(_db);
+        return ids.Select(depots.ParId).Where(d => d != null).Select(d => d!).ToList();
+    }
+
+    /// <summary>Tous les billets achetés par ce client (en ligne ou au guichet), les plus récents d'abord.</summary>
+    public List<VoyageClient> MesVoyages(int clientId)
+    {
+        using var c = _db.Ouvrir();
+        using var cmd = Commande(c, """
+            SELECT b.Id, r.Id, d.Id, b.Numero, ao.Ville || ' → ' || ad.Ville, d.DateHeure, d.Vague, b.Siege, b.NomPassager, b.Classe, b.Prix,
+                   b.Statut, r.Canal, (SELECT p.Moyen FROM Paiements p WHERE p.ReservationId = r.Id ORDER BY p.Id LIMIT 1),
+                   IFNULL(r.Code, ''), r.Canal <> 'EnLigne' OR r.ConfirmeeLe IS NOT NULL, IFNULL(d.Lettre, '')
+            FROM Billets b JOIN Reservations r ON r.Id = b.ReservationId JOIN Departs d ON d.Id = b.DepartId
+            JOIN Lignes l ON l.Id = d.LigneId JOIN Agences ao ON ao.Id = l.AgenceDepartId JOIN Agences ad ON ad.Id = l.AgenceArriveeId
+            WHERE r.ClientId = $c ORDER BY d.DateHeure DESC, b.Siege
+            """, null, ("$c", clientId));
+        var liste = new List<VoyageClient>();
+        using var r = cmd.ExecuteReader();
+        while (r.Read())
+            liste.Add(new VoyageClient(r.GetInt32(0), r.GetInt32(1), r.GetInt32(2), r.GetString(3), r.GetString(4), Date(r.GetString(5)), r.GetInt32(6),
+                r.GetInt32(7), r.GetString(8), (Classe)r.GetInt32(9), r.GetInt32(10), (StatutBillet)r.GetInt32(11), r.GetString(12),
+                r.IsDBNull(13) ? MoyenPaiement.Especes : (MoyenPaiement)r.GetInt32(13), r.GetString(14), r.GetInt64(15) == 1, r.GetString(16)));
+        return liste;
+    }
+}
