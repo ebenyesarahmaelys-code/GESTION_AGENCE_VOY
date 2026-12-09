@@ -46,19 +46,34 @@ public class DepotBillets
         string prefixe = FormaterNumero(maintenant, codeAgence, 0);
         prefixe = prefixe[..^4]; // on enlève le "0000" final
         int rang = (int)Compter(c, "SELECT COUNT(*) FROM Billets WHERE Numero LIKE @p", ("@p", prefixe + "%")) + 1;
-        string numero = FormaterNumero(maintenant, codeAgence, rang);
 
-        Executer(c, "INSERT INTO Billets (ReservationId, Numero, EmisLe, Statut) VALUES (@r, @n, @e, @s)",
-            ("@r", reservationId), ("@n", numero), ("@e", maintenant), ("@s", (int)StatutBillet.Valide));
-        var billet = new Billet
+        // Si un autre poste prend le même numéro en même temps, MySQL refuse le doublon (colonne UNIQUE) :
+        // on essaie alors le numéro suivant, jusqu'à 5 fois.
+        Billet? billet = null;
+        for (int essai = 0; essai < 5 && billet == null; essai++)
         {
-            Id = (int)DernierId(c),
-            ReservationId = reservationId,
-            Numero = numero,
-            EmisLe = maintenant,
-            Statut = StatutBillet.Valide
-        };
-        _db.Journaliser(c, $"Billet émis : {numero} (réservation n°{reservationId})");
+            string numero = FormaterNumero(maintenant, codeAgence, rang + essai);
+            try
+            {
+                Executer(c, "INSERT INTO Billets (ReservationId, Numero, EmisLe, Statut) VALUES (@r, @n, @e, @s)",
+                    ("@r", reservationId), ("@n", numero), ("@e", maintenant), ("@s", (int)StatutBillet.Valide));
+                billet = new Billet
+                {
+                    Id = (int)DernierId(c),
+                    ReservationId = reservationId,
+                    Numero = numero,
+                    EmisLe = maintenant,
+                    Statut = StatutBillet.Valide
+                };
+            }
+            catch (MySqlConnector.MySqlException ex) when (ex.ErrorCode == MySqlConnector.MySqlErrorCode.DuplicateKeyEntry)
+            {
+                // Numéro déjà pris par un autre poste : on passe au suivant.
+            }
+        }
+        if (billet == null) return null;
+
+        _db.Journaliser(c, $"Billet émis : {billet.Numero} (réservation n°{reservationId})");
         return billet;
     }
 
