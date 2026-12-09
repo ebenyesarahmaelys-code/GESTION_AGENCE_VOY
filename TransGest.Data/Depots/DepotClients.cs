@@ -37,6 +37,17 @@ public class DepotClients : IRepository<Client>
         return r.Read() ? Lire(r) : null;
     }
 
+    // >>> FONCTIONNALITE : TROUVER PAR CNI (Read)
+    // Utilisé au guichet et par le scan de la CNI pour retrouver un client déjà enregistré.
+    public Client? TrouverParCni(string numeroCni)
+    {
+        if (string.IsNullOrWhiteSpace(numeroCni)) return null;
+        using var c = _db.Ouvrir();
+        using var cmd = Commande(c, SelectClients + "WHERE NumeroCni = @cni", ("@cni", numeroCni.Trim()));
+        using var r = cmd.ExecuteReader();
+        return r.Read() ? Lire(r) : null;
+    }
+
     // >>> FONCTIONNALITE : AJOUTER (Create)
     public string? Ajouter(Client entite) => "Ajouter : pas encore fait.";
 
