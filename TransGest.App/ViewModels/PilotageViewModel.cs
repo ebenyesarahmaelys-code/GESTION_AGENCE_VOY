@@ -42,9 +42,12 @@ public class VoyageItem
     public string Places => $"{Depart.PlacesOccupees}/{Depart.Capacite}";
     public double Pourcentage => Depart.TauxRemplissage;
 
-    public bool EstParti => Depart.DateHeure <= DateTime.Now;
+    /// <summary>Parti = le contrôleur a appuyé sur GO (ou l'heure est passée pour un ancien voyage).</summary>
+    public bool EstParti => Depart.Statut >= StatutDepart.Parti || Depart.DateHeure <= DateTime.Now;
     public string Statut =>
-        EstParti ? "PARTI"
+        Depart.Statut == StatutDepart.Arrive ? "ARRIVÉ"
+        : Depart.Statut == StatutDepart.Parti ? "EN ROUTE"
+        : EstParti ? "PARTI"
         : Depart.Statut == StatutDepart.Cloture ? "VENTE FERMÉE"
         : Depart.Complet ? "COMPLET"
         : Depart.AlerteSeuil ? $"ALERTE {Depart.SeuilAlerte} %"
