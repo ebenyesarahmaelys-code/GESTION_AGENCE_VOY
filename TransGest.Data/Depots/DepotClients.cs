@@ -81,7 +81,17 @@ public class DepotClients : IRepository<Client>
     }
 
     // >>> FONCTIONNALITE : SUPPRIMER (Delete)
-    public string? Supprimer(int id) => "Supprimer : pas encore fait.";
+    // On refuse si le client a déjà des réservations, sinon on casserait l'historique des ventes.
+    public string? Supprimer(int id)
+    {
+        using var c = _db.Ouvrir();
+        if (Compter(c, "SELECT COUNT(*) FROM Reservations WHERE ClientId = @id", ("@id", id)) > 0)
+            return "Ce client a des réservations : impossible de le supprimer.";
+        int n = Executer(c, "DELETE FROM Clients WHERE Id = @id", ("@id", id));
+        if (n == 0) return "Client introuvable.";
+        _db.Journaliser(c, $"Client supprimé (n°{id})");
+        return null;
+    }
 
     // ------------------------------------------------------------------
     // Règles de validation d'un client (renvoie null si tout est correct)
