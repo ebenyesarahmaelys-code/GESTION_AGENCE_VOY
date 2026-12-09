@@ -158,6 +158,27 @@ public partial class DepotAdmin
         return null;
     }
 
+    // ------------------------------------------------------------------
+    // Petites aides utilisées quand l'écran enregistre par les dépôts de l'équipe (App/Services/DepotsEquipe.cs)
+    // ------------------------------------------------------------------
+
+    /// <summary>Les règles de l'application pour un client (nom, téléphone, e-mail), vérifiées avant d'appeler le dépôt de l'équipe.</summary>
+    public static string? ControlerClient(string nom, string telephone, string email) => VerifierClient(nom, telephone, email);
+
+    /// <summary>Nombre de voyages déjà programmés avec ce car (un car qui a roulé garde sa classe et ses places).</summary>
+    public long VoyagesDuCar(int vehiculeId)
+    {
+        using var c = _db.Ouvrir();
+        return Scalaire(c, "SELECT COUNT(*) FROM Departs WHERE VehiculeId = $id", null, ("$id", vehiculeId));
+    }
+
+    /// <summary>L'e-mail du client (le dépôt de l'équipe ne gère que le nom, le téléphone et la CNI).</summary>
+    public void DefinirEmailClient(int clientId, string email)
+    {
+        using var c = _db.Ouvrir();
+        Executer(c, "UPDATE Clients SET Email = $e WHERE Id = $id", null, ("$e", email.Trim() == "" ? null : email.Trim()), ("$id", clientId));
+    }
+
     // >>> FONCTIONNALITE : AJOUTER UN CLIENT (saisie manuelle ou après le scan de la CNI)
     public string? AjouterClient(string nom, string telephone, string cni, string email, int adminId)
     {
