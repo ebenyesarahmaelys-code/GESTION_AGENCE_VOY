@@ -84,6 +84,80 @@ public class DepotClients
         return new Client { Id = r.GetInt32(0), Nom = r.GetString(1), Telephone = r.GetString(2), Cni = r.GetString(3), Email = r.GetString(4) };
     }
 
+    // ------------------------------------------------------------------
+    // >>> FONCTIONNALITE : MOT DE PASSE OUBLIÉ (code à 6 chiffres envoyé par e-mail, valable 15 minutes)
+    // Le code n'est jamais rangé en clair : seulement son empreinte (comme les mots de passe). 5 essais au maximum.
+    // ------------------------------------------------------------------
+
+    public const int MinutesCode = 15, EssaisCode = 5;
+
+    /// <summary>Le compte voyageur de ce téléphone (null s'il n'existe pas ou n'a pas de mot de passe).</summary>
+    public (int Id, string Nom, string Email)? CompteParTelephone(string telephone)
+    {
+        using var c = _db.Ouvrir();
+        using var cmd = Commande(c, """
+            SELECT Id, Nom, IFNULL(Email, '') FROM Clients
+            WHERE REPLACE(REPLACE(Telephone, ' ', ''), '-', '') = $t AND MotDePasseHash IS NOT NULL ORDER BY Id LIMIT 1
+            """, null, ("$t", Normaliser(telephone)));
+        using var r = cmd.ExecuteReader();
+        return r.Read() ? (r.GetInt32(0), r.GetString(1), r.GetString(2)) : null;
+    }
+
+    /// <summary>Crée un nouveau code pour ce client (l'ancien ne marche plus) et le renvoie pour l'envoyer par e-mail.</summary>
+    public string CreerCode(int clientId, DateTime maintenant)
+    {
+        string code = System.Security.Cryptography.RandomNumberGenerator.GetInt32(0, 1_000_000).ToString("D6");
+        var (hash, sel) = MotDePasse.Creer(code);
+        using var c = _db.Ouvrir();
+        Executer(c, "REPLACE INTO CodesClients (ClientId, CodeHash, Sel, Expire, Essais) VALUES ($c, $h, $s, $e, 0)", null,
+            ("$c", clientId), ("$h", hash), ("$s", sel), ("$e", Texte(maintenant.AddMinutes(MinutesCode))));
+        return code;
+    }
+
+    /// <summary>Vérifie le code et, s'il est bon, enregistre le nouveau mot de passe. Renvoie null si tout est bon, sinon le problème.</summary>
+    public string? ChangerAvecCode(string telephone, string code, string nouveauMotDePasse, DateTime maintenant)
+    {
+        if (nouveauMotDePasse.Length < 6) return "Le mot de passe doit faire au moins 6 caractères.";
+        var compte = CompteParTelephone(telephone);
+        if (compte == null) return "Aucun compte voyageur avec ce numéro.";
+        using var c = _db.Ouvrir();
+        string? hash = null, sel = null, expire = null; int essais = 0;
+        using (var cmd = Commande(c, "SELECT CodeHash, Sel, Expire, Essais FROM CodesClients WHERE ClientId = $c", null, ("$c", compte.Value.Id)))
+        using (var r = cmd.ExecuteReader())
+            if (r.Read()) { hash = r.GetString(0); sel = r.GetString(1); expire = r.GetString(2); essais = r.GetInt32(3); }
+        if (hash == null) return "Demandez d'abord un code.";
+        if (Date(expire!) < maintenant) return "Ce code a expiré : demandez-en un nouveau.";
+        if (essais >= EssaisCode) return "Trop d'essais : demandez un nouveau code.";
+        if (!MotDePasse.Verifier(code.Trim(), hash, sel!))
+        {
+            Executer(c, "UPDATE CodesClients SET Essais = Essais + 1 WHERE ClientId = $c", null, ("$c", compte.Value.Id));
+            return $"Code incorrect. Il reste {EssaisCode - essais - 1} essai(s).";
+        }
+        Enregistrer(c, compte.Value.Id, nouveauMotDePasse);
+        Executer(c, "DELETE FROM CodesClients WHERE ClientId = $c", null, ("$c", compte.Value.Id));
+        return null;
+    }
+
+    /// <summary>
+    /// Solution de secours au guichet (pas d'e-mail ou pas d'internet) : l'agent vérifie la CNI du client
+    /// et lui donne un nouveau mot de passe. Le client sans compte en reçoit un : il peut alors se connecter.
+    /// </summary>
+    public string? DefinirMotDePasse(int clientId, string nouveauMotDePasse)
+    {
+        if (nouveauMotDePasse.Length < 6) return "Le mot de passe doit faire au moins 6 caractères.";
+        using var c = _db.Ouvrir();
+        Enregistrer(c, clientId, nouveauMotDePasse);
+        Executer(c, "DELETE FROM CodesClients WHERE ClientId = $c", null, ("$c", clientId));
+        return null;
+    }
+
+    private static void Enregistrer(MySqlConnector.MySqlConnection c, int clientId, string motDePasse)
+    {
+        var (hash, sel) = MotDePasse.Creer(motDePasse);
+        Executer(c, "UPDATE Clients SET MotDePasseHash = $h, Sel = $s, InscritLe = IFNULL(InscritLe, $d) WHERE Id = $c", null,
+            ("$h", hash), ("$s", sel), ("$d", Texte(DateTime.Now)), ("$c", clientId));
+    }
+
     /// <summary>Les voyages encore en vente sur une ligne (ville de départ → ville d'arrivée) un jour donné.</summary>
     public List<Depart> Rechercher(int agenceDepart, int agenceArrivee, DateTime jour, DateTime maintenant)
     {

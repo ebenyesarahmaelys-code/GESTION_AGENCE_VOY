@@ -202,6 +202,10 @@ public sealed class BaseDeDonnees
             Id INT AUTO_INCREMENT PRIMARY KEY, Nom VARCHAR(150) NOT NULL, Telephone VARCHAR(30) NOT NULL, NumeroCni VARCHAR(50), Email VARCHAR(150),
             MotDePasseHash VARCHAR(200) NULL, Sel VARCHAR(200) NULL, InscritLe VARCHAR(19) NULL);
 
+        CREATE TABLE IF NOT EXISTS CodesClients (
+            ClientId INT PRIMARY KEY, CodeHash VARCHAR(200) NOT NULL, Sel VARCHAR(200) NOT NULL,
+            Expire VARCHAR(19) NOT NULL, Essais INT NOT NULL DEFAULT 0);
+
         CREATE TABLE IF NOT EXISTS Reservations (
             Id INT AUTO_INCREMENT PRIMARY KEY, ClientId INT NULL, DepartId INT NOT NULL,
             Date VARCHAR(19) NOT NULL, Statut INT NOT NULL, Montant INT NOT NULL, Canal VARCHAR(20) NOT NULL, VendeurId INT NULL,
