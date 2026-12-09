@@ -177,6 +177,12 @@ public class DepotParametres
                 case nameof(Parametres.FraisBagageExcedent): p.FraisBagageExcedent = v; break;
                 case nameof(Parametres.PenaliteReportPourcent): p.PenaliteReportPourcent = v; break;
                 case nameof(Parametres.RemboursementPourcent): p.RemboursementPourcent = v; break;
+                case nameof(Parametres.FidelitePointsParVoyage): p.FidelitePointsParVoyage = v; break;
+                case nameof(Parametres.FidelitePalierReduction): p.FidelitePalierReduction = v; break;
+                case nameof(Parametres.FidelitePourcentReduction): p.FidelitePourcentReduction = v; break;
+                case nameof(Parametres.FidelitePalierGratuit): p.FidelitePalierGratuit = v; break;
+                case nameof(Parametres.ColisForfait): p.ColisForfait = v; break;
+                case nameof(Parametres.ColisPrixKg): p.ColisPrixKg = v; break;
             }
         }
         return p;
@@ -189,7 +195,10 @@ public class DepotParametres
         {
             (nameof(p.DureeVerrouMinutes), p.DureeVerrouMinutes), (nameof(p.FranchiseBagageKg), p.FranchiseBagageKg),
             (nameof(p.FraisBagageExcedent), p.FraisBagageExcedent), (nameof(p.PenaliteReportPourcent), p.PenaliteReportPourcent),
-            (nameof(p.RemboursementPourcent), p.RemboursementPourcent)
+            (nameof(p.RemboursementPourcent), p.RemboursementPourcent),
+            (nameof(p.FidelitePointsParVoyage), p.FidelitePointsParVoyage), (nameof(p.FidelitePalierReduction), p.FidelitePalierReduction),
+            (nameof(p.FidelitePourcentReduction), p.FidelitePourcentReduction), (nameof(p.FidelitePalierGratuit), p.FidelitePalierGratuit),
+            (nameof(p.ColisForfait), p.ColisForfait), (nameof(p.ColisPrixKg), p.ColisPrixKg)
         })
             Executer(c, "REPLACE INTO Parametres (Cle, Valeur) VALUES ($c, $v)", null, ("$c", cle), ("$v", valeur));
     }

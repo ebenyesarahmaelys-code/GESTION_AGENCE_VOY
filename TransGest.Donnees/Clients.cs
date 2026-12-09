@@ -5,6 +5,9 @@ using static TransGest.Data.BaseDeDonnees;
 
 namespace TransGest.Data;
 
+/// <summary>Un client retrouvé à la caisse (téléphone, CNI ou nom), avec ses points et la réduction de son prochain voyage.</summary>
+public record ClientReconnu(int Id, string Nom, int Points, int Remise);
+
 /// <summary>Un billet du client, pour « Mes voyages ».</summary>
 public record VoyageClient(int BilletId, int ReservationId, int DepartId, string Numero, string Trajet, DateTime Depart, int Vague, int Siege,
     string Passager, Classe Classe, int Prix, StatutBillet Statut, string Canal, MoyenPaiement Moyen, string Code, bool Confirmee, string Lettre)
@@ -22,24 +25,50 @@ public class DepotClients
     private readonly BaseDeDonnees _db;
     public DepotClients(BaseDeDonnees db) => _db = db;
 
-    /// <summary>Points fidélité d'un client : 1 point par 1 000 FCFA de billets non annulés.</summary>
+    /// <summary>
+    /// Points fidélité d'un client : 5 points par voyage payé (un achat dont au moins un billet n'est pas annulé),
+    /// avec les paliers -50 % et voyage gratuit (voir Tarifs). Rien à saisir : tout est calculé ici.
+    /// </summary>
     public int Points(int clientId)
     {
         using var c = _db.Ouvrir();
-        return Points(c, null, clientId);
+        return Points(c, null, clientId, new DepotParametres(_db).Lire());
     }
 
-    internal static int Points(MySqlConnector.MySqlConnection c, MySqlConnector.MySqlTransaction? tx, int clientId) =>
-        Tarifs.Points((int)Scalaire(c, "SELECT IFNULL(SUM(b.Prix), 0) FROM Billets b JOIN Reservations r ON r.Id = b.ReservationId WHERE r.ClientId = $c AND b.Statut <> $a",
-            tx, ("$c", clientId), ("$a", (int)StatutBillet.Annule)));
+    /// <summary>Nombre de voyages payés (achats non annulés) : la base du calcul des points.</summary>
+    internal static int VoyagesPayes(MySqlConnector.MySqlConnection c, MySqlConnector.MySqlTransaction? tx, int clientId) =>
+        (int)Scalaire(c, """
+            SELECT COUNT(*) FROM Reservations r WHERE r.ClientId = $c AND r.Statut = $p
+              AND EXISTS (SELECT 1 FROM Billets b WHERE b.ReservationId = r.Id AND b.Statut <> $a)
+            """, tx, ("$c", clientId), ("$p", (int)StatutReservation.Payee), ("$a", (int)StatutBillet.Annule));
+
+    internal static int Points(MySqlConnector.MySqlConnection c, MySqlConnector.MySqlTransaction? tx, int clientId, Parametres regles) =>
+        Tarifs.Points(VoyagesPayes(c, tx, clientId), regles);
 
     /// <summary>Points du client qui a ce téléphone (même recherche que la vente au guichet). 0 si inconnu.</summary>
-    public int PointsParTelephone(string telephone)
+    public int PointsParTelephone(string telephone) => Reconnaitre(telephone, "", "")?.Points ?? 0;
+
+    /// <summary>
+    /// >>> FONCTIONNALITE : LA CAISSE RECONNAÎT LE CLIENT — par son téléphone, sa CNI ou son nom complet.
+    /// Renvoie le client et ses points (null si on ne le connaît pas encore).
+    /// </summary>
+    public ClientReconnu? Reconnaitre(string telephone, string cni, string nom)
     {
-        if (string.IsNullOrWhiteSpace(telephone)) return 0;
+        telephone = Normaliser(telephone); cni = (cni ?? "").Trim(); nom = (nom ?? "").Trim();
+        if (telephone.Length < 9 && cni.Length < 5 && nom.Length < 5) return null;
         using var c = _db.Ouvrir();
-        int id = (int)Scalaire(c, "SELECT Id FROM Clients WHERE Telephone = $t LIMIT 1", null, ("$t", telephone.Trim()));
-        return id == 0 ? 0 : Points(c, null, id);
+        long id = 0;
+        if (telephone.Length >= 9)
+            id = Scalaire(c, "SELECT Id FROM Clients WHERE REPLACE(REPLACE(Telephone, ' ', ''), '-', '') = $t ORDER BY Id LIMIT 1", null, ("$t", telephone));
+        if (id == 0 && cni.Length >= 5)
+            id = Scalaire(c, "SELECT Id FROM Clients WHERE REPLACE(NumeroCni, ' ', '') = $c ORDER BY Id LIMIT 1", null, ("$c", cni.Replace(" ", "")));
+        if (id == 0 && nom.Length >= 5 && Scalaire(c, "SELECT COUNT(*) FROM Clients WHERE LOWER(Nom) = LOWER($n)", null, ("$n", nom)) == 1)
+            id = Scalaire(c, "SELECT Id FROM Clients WHERE LOWER(Nom) = LOWER($n)", null, ("$n", nom));
+        if (id == 0) return null;
+        var regles = new DepotParametres(_db).Lire();
+        string nomClient = Commande(c, "SELECT Nom FROM Clients WHERE Id = $id", null, ("$id", id)).ExecuteScalar() as string ?? "";
+        int points = Points(c, null, (int)id, regles);
+        return new ClientReconnu((int)id, nomClient, points, Tarifs.RemiseFidelite(points, regles));
     }
 
     /// <summary>Le téléphone sert d'identifiant : on garde seulement les chiffres (ex. « 6 77 12 34 56 » → 677123456).</summary>

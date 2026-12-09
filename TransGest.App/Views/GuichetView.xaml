@@ -209,10 +209,21 @@
 
                 <!-- bas : récapitulatif + paiement + boutons -->
                 <StackPanel DockPanel.Dock="Bottom">
-                    <TextBlock Text="CODE PROMO (facultatif : les promotions en cours s'appliquent toutes seules)" Style="{StaticResource Etiquette}" TextWrapping="Wrap" Margin="0,12,0,6" />
-                    <TextBox Text="{Binding CodePromo, UpdateSourceTrigger=PropertyChanged}" FontFamily="{StaticResource Mono}" CharacterCasing="Upper" Height="38" />
-                    <TextBlock Text="{Binding MessagePromo}" FontSize="12" Foreground="{StaticResource Ambre}" TextWrapping="Wrap" Margin="0,4,0,0" />
-                    <TextBlock Text="{Binding MessageFidelite}" FontSize="12" Foreground="{StaticResource Vert}" TextWrapping="Wrap" Margin="0,2,0,0" />
+                    <!-- La caisse reconnaît le client (téléphone, CNI ou nom) : sa réduction fidélité s'affiche toute seule -->
+                    <Border Background="#ECFDF3" BorderBrush="#A7E3BE" BorderThickness="1" CornerRadius="10" Padding="12,10" Margin="0,12,0,0"
+                            Visibility="{Binding EstReconnu, Converter={StaticResource BoolVersVisible}}">
+                        <DockPanel>
+                            <Border Width="30" Height="30" CornerRadius="15" Background="{StaticResource Vert}" VerticalAlignment="Top" Margin="0,0,10,0">
+                                <Path Data="M 5,12 L 9,16 L 17,7" Stroke="White" StrokeThickness="2.4" StrokeStartLineCap="Round" StrokeEndLineCap="Round"
+                                      HorizontalAlignment="Center" VerticalAlignment="Center" />
+                            </Border>
+                            <StackPanel>
+                                <TextBlock Text="{Binding TitreReconnu}" FontWeight="Bold" Foreground="{StaticResource Texte}" TextWrapping="Wrap" />
+                                <TextBlock Text="{Binding MessageFidelite}" FontSize="12" Foreground="{StaticResource Texte2}" TextWrapping="Wrap" />
+                            </StackPanel>
+                        </DockPanel>
+                    </Border>
+                    <TextBlock Text="{Binding MessagePromo}" FontSize="12" Foreground="{StaticResource Vert}" TextWrapping="Wrap" Margin="0,6,0,0" />
                     <TextBlock Text="MOYEN DE PAIEMENT" Style="{StaticResource Etiquette}" Margin="0,12,0,6" />
                     <UniformGrid Columns="3">
                         <RadioButton Style="{StaticResource Pastille}" GroupName="Moyen" Content="Espèces" IsChecked="{Binding Especes}" />
@@ -225,6 +236,10 @@
                             <DockPanel>
                                 <TextBlock Text="{Binding LigneBillets}" Foreground="{StaticResource Texte2}" />
                                 <TextBlock Text="{Binding MontantBillets}" Foreground="{StaticResource Texte}" HorizontalAlignment="Right" FontFamily="{StaticResource Mono}" />
+                            </DockPanel>
+                            <DockPanel Margin="0,4,0,0" Visibility="{Binding ARemiseFidelite, Converter={StaticResource BoolVersVisible}}">
+                                <TextBlock Text="{Binding LigneFidelite}" Foreground="{StaticResource Vert}" />
+                                <TextBlock Text="{Binding MontantFidelite}" Foreground="{StaticResource Vert}" HorizontalAlignment="Right" FontFamily="{StaticResource Mono}" />
                             </DockPanel>
                             <DockPanel Margin="0,4,0,0">
                                 <TextBlock Text="{Binding LigneBagages}" Foreground="{StaticResource Texte2}" />

@@ -348,49 +348,30 @@ public class ClientViewModel : ViewModelBase
     public ICommand RetourSiegesCommand { get; }
     public ICommand PayerCommand { get; }
 
-    public int Total
-    {
-        get
-        {
-            if (Offre == null) return 0;
-            int prix = Tarifs.PrixBillet(Offre.Depart.Ligne!, Offre.Depart.Classe);
-            int fidelite = Session.Client == null ? 0 : Tarifs.RemiseFidelite(Session.Clients.Points(Session.Client.Id));
-            return Tarifs.PrixRemise(prix, Tarifs.PourcentRemise(_promo?.Pourcent ?? 0, fidelite)) * Passagers.Count;
-        }
-    }
+    /// <summary>
+    /// Le total : chaque billet avec la promotion en cours, puis la fidélité sur le billet du client
+    /// (-50 % au palier 1, gratuit au palier 2). Tout est automatique : plus de code promo à saisir.
+    /// </summary>
+    public int Total => Offre == null || Passagers.Count == 0 ? 0 : PrixApresPromo * Passagers.Count - RemiseFidelite;
+    public int PrixNormal => Offre == null ? 0 : Tarifs.PrixBillet(Offre.Depart.Ligne!, Offre.Depart.Classe);
+    public int PrixApresPromo => Tarifs.PrixRemise(PrixNormal, _promo?.Pourcent ?? 0);
+    private int _remiseFidelitePourcent;
+    public int RemiseFidelite => Passagers.Count == 0 ? 0 : PrixApresPromo - Tarifs.PrixRemise(PrixApresPromo, _remiseFidelitePourcent);
 
-    // Code promo saisi au paiement (vérifié en direct : ligne, classe, dates)
     private Promotion? _promo;
-    private string _codePromo = "", _messagePromo = "";
-    public string CodePromo { get => _codePromo; set { if (Changer(ref _codePromo, value)) VerifierPromo(); } }
+    private string _messagePromo = "";
     public string MessagePromo { get => _messagePromo; private set => Changer(ref _messagePromo, value); }
-    /// <summary>Sans code : la meilleure promotion en cours s'applique toute seule. La réduction fidélité s'ajoute (voir Tarifs).</summary>
+    /// <summary>La meilleure promotion en cours pour ce voyage, et la réduction fidélité du client : appliquées toutes seules.</summary>
     private void VerifierPromo()
     {
-        _promo = null;
-        MessagePromo = "";
-        if (Offre != null)
-        {
-            string code = CodePromo.Trim();
-            if (code == "")
-            {
-                _promo = Session.Communication.PromoAuto(Offre.Depart, DateTime.Now);
-                if (_promo != null) MessagePromo = Langue.T($"Promotion « {_promo.Libelle} » appliquée : -{_promo.Pourcent} %", $"Promotion “{_promo.Libelle}” applied: -{_promo.Pourcent} %");
-            }
-            else if (code.Length >= 4)
-            {
-                var (promo, erreur) = Session.Communication.Verifier(code, Offre.Depart, DateTime.Now);
-                _promo = promo;
-                MessagePromo = promo != null ? Langue.T($"Code accepté : -{promo.Pourcent} %", $"Code accepted: -{promo.Pourcent} %") : erreur ?? "";
-            }
-        }
-        if (Session.Client != null)
-        {
-            int points = Session.Clients.Points(Session.Client.Id);
-            int fid = Tarifs.RemiseFidelite(points);
-            if (fid > 0) MessagePromo = (MessagePromo == "" ? "" : MessagePromo + " · ")
-                + Langue.T($"Fidélité {Tarifs.Niveau(points)} : -{fid} %", $"Loyalty {Tarifs.Niveau(points)}: -{fid} %");
-        }
+        _promo = Offre == null ? null : Session.Communication.PromoAuto(Offre.Depart, DateTime.Now);
+        int points = Session.Client == null ? 0 : Session.Clients.Points(Session.Client.Id);
+        _remiseFidelitePourcent = Tarifs.RemiseFidelite(points, _regles);
+        var morceaux = new List<string>();
+        if (_promo != null) morceaux.Add(Langue.T($"Promotion « {_promo.Libelle} » : -{_promo.Pourcent} %", $"Promotion “{_promo.Libelle}”: -{_promo.Pourcent} %"));
+        if (_remiseFidelitePourcent == 100) morceaux.Add(Langue.T($"Bonne nouvelle : vous avez {points} points, ce voyage est gratuit.", $"Good news: you have {points} points, this trip is free."));
+        else if (_remiseFidelitePourcent > 0) morceaux.Add(Langue.T($"Bonne nouvelle : vous avez {points} points, ce voyage est à -{_remiseFidelitePourcent} %.", $"Good news: you have {points} points, this trip is -{_remiseFidelitePourcent} %."));
+        MessagePromo = string.Join("\n", morceaux);
         RecalculerTotal();
     }
 
@@ -399,9 +380,21 @@ public class ClientViewModel : ViewModelBase
     public bool APromos => Promos != "";
     public string TotalTexte => Tarifs.Fcfa(Total);
     public string Recapitulatif => Offre == null ? "" : Langue.T($"{Passagers.Count} billet(s) · sièges ", $"{Passagers.Count} ticket(s) · seats ") + string.Join(", ", Passagers.Select(p => p.Siege.ToString("00")));
+    // Le récapitulatif du paiement, ligne par ligne
+    public string LigneBillets => $"{Passagers.Count} billet(s) × {Tarifs.Fcfa(PrixNormal)}";
+    public string MontantBillets => Tarifs.Fcfa(PrixNormal * Passagers.Count);
+    public bool APromo => _promo != null && Passagers.Count > 0;
+    public string LignePromo => _promo == null ? "" : $"Promo « {_promo.Libelle} » -{_promo.Pourcent} %";
+    public string MontantPromo => "-" + Tarifs.Fcfa((PrixNormal - PrixApresPromo) * Passagers.Count);
+    public bool AFidelite => RemiseFidelite > 0;
+    public string LigneFidelite => _remiseFidelitePourcent == 100 ? Langue.T("Fidélité · voyage gratuit", "Loyalty · free trip") : Langue.T($"Fidélité -{_remiseFidelitePourcent} %", $"Loyalty -{_remiseFidelitePourcent} %");
+    public string MontantFidelite => "-" + Tarifs.Fcfa(RemiseFidelite);
     private void RecalculerTotal()
     {
-        foreach (var n in new[] { nameof(Total), nameof(TotalTexte), nameof(Recapitulatif) }) OnPropertyChanged(n);
+        foreach (var n in new[] { nameof(Total), nameof(TotalTexte), nameof(Recapitulatif), nameof(PrixNormal), nameof(PrixApresPromo), nameof(RemiseFidelite),
+                                  nameof(LigneBillets), nameof(MontantBillets), nameof(APromo), nameof(LignePromo), nameof(MontantPromo),
+                                  nameof(AFidelite), nameof(LigneFidelite), nameof(MontantFidelite) })
+            OnPropertyChanged(n);
     }
 
     private MoyenPaiement _moyen = MoyenPaiement.OrangeMoney;
@@ -444,7 +437,7 @@ public class ClientViewModel : ViewModelBase
         var client = Session.Client!;
         var demande = new VenteDemande(Offre.Depart.Id, null, _moyen, "EnLigne",
             Passagers.Select(p => new PassagerDemande(p.Siege, p.Nom, p.Telephone, p.Cni, Array.Empty<double>())).ToList(),
-            ProprietaireVerrou: Verrou, ClientId: client.Id, CodePromo: _promo?.Code);
+            ProprietaireVerrou: Verrou, ClientId: client.Id);
         var resultat = Session.Vente.Vendre(demande, DateTime.Now);
         PaiementEnCours = false;
         if (!resultat.Ok) { MessagePaiement = resultat.Erreur; return; }
@@ -456,7 +449,6 @@ public class ClientViewModel : ViewModelBase
         Passagers.Clear();
         _finVerrou = null;
         CompteARebours = "";
-        CodePromo = "";
         Etape = 4;
         ChargerMesVoyages();
         TelechargerAchat();
@@ -562,12 +554,18 @@ public class ClientViewModel : ViewModelBase
     public ICommand TelechargerCommand { get; }
     public bool AucunVoyage => MesVoyages.Count == 0;
 
-    /// <summary>Fidélité : 1 point par tranche de 1 000 FCFA de billets utilisés ou à venir (pas les annulés).</summary>
-    public int Points => Tarifs.Points(MesVoyages.Where(v => v.Voyage.Statut != StatutBillet.Annule).Sum(v => v.Voyage.Prix));
-    public string Niveau => Tarifs.Niveau(Points);
-    public string ProchainNiveau => Points >= Tarifs.SeuilOr ? Langue.T("Niveau maximum atteint : -10 % sur chaque billet.", "Top level reached: -10 % on every ticket.")
-        : Langue.T($"Encore {(Points >= Tarifs.SeuilArgent ? Tarifs.SeuilOr : Tarifs.SeuilArgent) - Points} points pour le niveau {(Points >= Tarifs.SeuilArgent ? "OR (-10 %)" : "ARGENT (-5 %)")}.",
-                   $"{(Points >= Tarifs.SeuilArgent ? Tarifs.SeuilOr : Tarifs.SeuilArgent) - Points} more points to reach {(Points >= Tarifs.SeuilArgent ? "GOLD (-10 %)" : "SILVER (-5 %)")}.");
+    /// <summary>Fidélité : 5 points par voyage payé ; -50 % à 20 points ; voyage gratuit à 40 points, puis retour à 0.</summary>
+    private int _points;
+    public int Points => _points;
+    public string ProchainNiveau => Langue.T(Tarifs.MessageFidelite(Points, _regles), Tarifs.MessageFidelite(Points, _regles));
+    public int PalierReduction => _regles.FidelitePalierReduction;
+    public int PalierGratuit => _regles.FidelitePalierGratuit;
+    public string ReglesFidelite => Langue.T(
+        $"{_regles.FidelitePointsParVoyage} points à chaque voyage payé. À {_regles.FidelitePalierReduction} points, votre voyage suivant est à -{_regles.FidelitePourcentReduction} %. À {_regles.FidelitePalierGratuit} points, votre voyage suivant est gratuit, puis le compteur repart à 0. Rien à saisir : la réduction s'applique toute seule, en ligne comme au guichet.",
+        $"{_regles.FidelitePointsParVoyage} points for every paid trip. At {_regles.FidelitePalierReduction} points, your next trip is -{_regles.FidelitePourcentReduction} %. At {_regles.FidelitePalierGratuit} points, your next trip is free, then the counter goes back to 0. Nothing to type: the discount applies automatically.");
+    /// <summary>La jauge : une case par voyage du cycle (avant le voyage gratuit), remplie ou non.</summary>
+    public List<bool> CasesFidelite => Enumerable.Range(1, Math.Max(1, _regles.FidelitePalierGratuit / Math.Max(1, _regles.FidelitePointsParVoyage)))
+        .Select(i => i * _regles.FidelitePointsParVoyage <= Points).ToList();
     public int NombreVoyages => MesVoyages.Count(v => v.Voyage.Statut == StatutBillet.Utilise);
 
     private void ChargerMesVoyages()
@@ -576,7 +574,8 @@ public class ClientViewModel : ViewModelBase
         if (Session.Client == null) { MettreAJourAccueil(); return; }
         foreach (var v in Session.Clients.MesVoyages(Session.Client.Id).OrderByDescending(v => v.Depart > DateTime.Now).ThenBy(v => Math.Abs((v.Depart - DateTime.Now).Ticks)))
             MesVoyages.Add(new MonVoyageItem(v));
-        foreach (var n in new[] { nameof(AucunVoyage), nameof(Points), nameof(Niveau), nameof(ProchainNiveau), nameof(NombreVoyages) }) OnPropertyChanged(n);
+        _points = Session.Clients.Points(Session.Client.Id);
+        foreach (var n in new[] { nameof(AucunVoyage), nameof(Points), nameof(ProchainNiveau), nameof(CasesFidelite), nameof(NombreVoyages) }) OnPropertyChanged(n);
         MettreAJourAccueil();
     }
 

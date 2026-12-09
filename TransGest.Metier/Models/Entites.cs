@@ -30,6 +30,9 @@ public class Ligne : EntiteBase
     public int PrixStandard { get; set; }            // en FCFA
     public int PrixVip { get; set; }
     public int DureeMinutes { get; set; }
+    /// <summary>Distance en km (sert au kilométrage des cars). 0 = pas renseignée : on l'estime d'après la durée.</summary>
+    public int DistanceKm { get; set; }
+    public int DistanceOuEstimation => DistanceKm > 0 ? DistanceKm : DureeMinutes * 70 / 60;
     public override string ToString() => $"{Origine} → {Destination}";
 }
 
@@ -41,6 +44,14 @@ public class Vehicule : EntiteBase
     public Classe Classe { get; set; }
     public int Capacite { get; set; }
     public int AgenceId { get; set; }
+
+    // >>> FONCTIONNALITE : PAPIERS ET ENTRETIEN DU CAR
+    public DateTime? FinVisite { get; set; }       // fin de validité de la visite technique
+    public DateTime? FinAssurance { get; set; }
+    public int Kilometrage { get; set; }            // augmente tout seul à chaque arrivée (distance de la ligne)
+    public int KmDerniereVidange { get; set; }
+    public int KmDepuisVidange => Math.Max(0, Kilometrage - KmDerniereVidange);
+
     /// <summary>Nombre de sièges par rangée : 4 (2+2) en Standard, 3 (2+1) en VIP.</summary>
     public int SiegesParRangee => Type.SiegesParRangee;
 
@@ -53,6 +64,8 @@ public partial class Chauffeur : Personne
 {
     public string NumeroPermis { get; set; } = "";
     public int AgenceId { get; set; }
+    /// <summary>Date d'expiration du permis de conduire (catégorie D obligatoire pour un car).</summary>
+    public DateTime? FinPermis { get; set; }
     public override string ToString() => Nom;
 }
 
@@ -74,6 +87,9 @@ public class Depart : EntiteBase
     public string NomChauffeur { get; set; } = "";
     public int PlacesOccupees { get; set; }           // vendues + verrouillées
     public int Embarques { get; set; }                // passagers déjà montés (billets « Utilisé »)
+    public DateTime? ParLe { get; set; }              // heure du GO (le car a quitté la gare)
+    public DateTime? ArriveLe { get; set; }           // heure où le chef a confirmé l'arrivée
+    public bool EnRoute => Statut == StatutDepart.Parti;
 
     /// <summary>La lettre du voyage dans la journée du poste (A = 1er voyage programmé, B = 2e…).</summary>
     public string Lettre { get; set; } = "";
@@ -185,4 +201,43 @@ public class Parametres
     public int FraisBagageExcedent { get; set; } = 500;
     public int PenaliteReportPourcent { get; set; } = 10;
     public int RemboursementPourcent { get; set; } = 90;   // annulation avant le départ : 90 % remboursés
+
+    // >>> FONCTIONNALITE : FIDÉLITÉ (réglée par l'administrateur)
+    public int FidelitePointsParVoyage { get; set; } = 5;
+    public int FidelitePalierReduction { get; set; } = 20;   // points pour avoir la réduction
+    public int FidelitePourcentReduction { get; set; } = 50;
+    public int FidelitePalierGratuit { get; set; } = 40;     // points pour le voyage gratuit (puis on repart à 0)
+
+    // >>> FONCTIONNALITE : COLIS (tarif)
+    public int ColisForfait { get; set; } = 1500;            // jusqu'à 5 kg
+    public int ColisPrixKg { get; set; } = 200;              // par kg au-delà de 5 kg
+}
+
+/// <summary>Un colis envoyé par la gare : il voyage dans la soute d'un car.</summary>
+public class Colis : EntiteBase
+{
+    public string Code { get; set; } = "";                // ex. COL-4821 (sur l'étiquette et dans les e-mails)
+    public int DepartId { get; set; }
+    public string ExpediteurNom { get; set; } = "";
+    public string ExpediteurTelephone { get; set; } = "";
+    public string ExpediteurEmail { get; set; } = "";
+    public string ExpediteurCni { get; set; } = "";
+    public string DestinataireNom { get; set; } = "";
+    public string DestinataireTelephone { get; set; } = "";
+    public string DestinataireEmail { get; set; } = "";
+    public string Contenu { get; set; } = "";
+    public double Poids { get; set; }
+    public int Valeur { get; set; }
+    public bool Fragile { get; set; }
+    public int Prix { get; set; }
+    public MoyenPaiement Moyen { get; set; }
+    public StatutColis Statut { get; set; }
+    public bool Charge { get; set; }                      // coché par le contrôleur : il est dans la soute
+    public DateTime CreeLe { get; set; }
+    public DateTime? ArriveLe { get; set; }
+    public DateTime? RetireLe { get; set; }
+    // Rempli par jointure (affichage)
+    public string Trajet { get; set; } = "";
+    public DateTime DateDepart { get; set; }
+    public string Destination { get; set; } = "";
 }
