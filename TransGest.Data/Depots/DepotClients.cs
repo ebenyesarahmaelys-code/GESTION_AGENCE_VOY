@@ -54,6 +54,9 @@ public class DepotClients : IRepository<Client>
         string? erreur = Verifier(cl);
         if (erreur != null) return erreur;
         using var c = _db.Ouvrir();
+        string cni = (cl.NumeroCni ?? "").Trim();
+        if (cni != "" && Compter(c, "SELECT COUNT(*) FROM Clients WHERE NumeroCni = @cni", ("@cni", cni)) > 0)
+            return $"Le numéro de CNI {cni} est déjà utilisé.";
         Executer(c, "INSERT INTO Clients (Nom, Telephone, NumeroCni) VALUES (@n, @t, @cni)",
             ("@n", cl.Nom.Trim()), ("@t", VideEnNull(cl.Telephone)), ("@cni", VideEnNull(cl.NumeroCni)));
         cl.Id = (int)DernierId(c);
@@ -73,23 +76,4 @@ public class DepotClients : IRepository<Client>
     {
         if (string.IsNullOrWhiteSpace(c.Nom)) return "Le nom du client est obligatoire.";
         if (c.Nom.Trim().Length > 100) return "Le nom ne doit pas dépasser 100 caractères.";
-        if ((c.Telephone ?? "").Trim().Length > 20) return "Le téléphone ne doit pas dépasser 20 caractères.";
-        if ((c.NumeroCni ?? "").Trim().Length > 30) return "Le numéro de CNI ne doit pas dépasser 30 caractères.";
-        return null;
-    }
-
-    // Un texte vide est enregistré comme NULL en base.
-    private static object VideEnNull(string? texte) =>
-        string.IsNullOrWhiteSpace(texte) ? DBNull.Value : texte.Trim();
-
-    // Transforme une ligne du résultat SQL en objet Client.
-    // Ordre des colonnes du SELECT : 0 Id, 1 Nom, 2 Telephone, 3 NumeroCni
-    private static Client Lire(MySqlConnector.MySqlDataReader r) =>
-        new()
-        {
-            Id = r.GetInt32(0),
-            Nom = r.GetString(1),
-            Telephone = r.GetString(2),
-            NumeroCni = r.GetString(3)
-        };
-}
+        if ((c.Telephone ?? "").Trim().Length > 20) return "Le téléphone ne doit pas dépasser 20
