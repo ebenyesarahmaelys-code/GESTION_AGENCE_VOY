@@ -59,8 +59,17 @@ public class DepotChauffeurs : IRepository<Chauffeur>
         return null;
     }
 
-    // >>> FONCTIONNALITE : SUPPRIMER (Delete)
-    public string? Supprimer(int id) => "Supprimer : pas encore fait (Louis).";
+    // >>> FONCTIONNALITE : SUPPRIMER UN CHAUFFEUR (Delete)
+    // On refuse si le chauffeur est déjà affecté à un départ, sinon on casserait les données.
+    public string? Supprimer(int id)
+    {
+        using var c = _db.Ouvrir();
+        if (Compter(c, "SELECT COUNT(*) FROM Departs WHERE ChauffeurId = @id", ("@id", id)) > 0) return "Ce chauffeur a des départs : impossible de le supprimer.";
+        int n = Executer(c, "DELETE FROM Chauffeurs WHERE Id = @id", ("@id", id));
+        if (n == 0) return "Chauffeur introuvable.";
+        _db.Journaliser(c, $"Chauffeur supprimé (n°{id})");
+        return null;
+    }
 
     // ------------------------------------------------------------------
     private static string? Verifier(Chauffeur ch)
