@@ -17,14 +17,30 @@ public class OffreItem
     public string Arrivee => Langue.T("arrivée vers ", "arrives around ") + Depart.DateHeure.AddMinutes(Depart.Ligne!.DureeMinutes).ToString("HH:mm");
     public string Classe => Depart.Classe == Core.Models.Classe.Vip ? Langue.T("VIP · sièges larges 2+1", "VIP · wide seats 2+1") : "Standard · 2+2";
     public bool EstVip => Depart.Classe == Core.Models.Classe.Vip;
-    public string Prix => Tarifs.Fcfa(Tarifs.PrixBillet(Depart.Ligne!, Depart.Classe));
-    public string Bouton => Langue.T("Choisir mes sièges", "Choose my seats");
+    /// <summary>La promotion en cours sur ce voyage (déjà déduite du prix affiché).</summary>
+    public Promotion? Promo { get; init; }
+    public string Prix => Tarifs.Fcfa(Tarifs.PrixRemise(Tarifs.PrixBillet(Depart.Ligne!, Depart.Classe), Promo?.Pourcent ?? 0));
+    public string PrixAvant => Tarifs.Fcfa(Tarifs.PrixBillet(Depart.Ligne!, Depart.Classe));
+    public bool APromo => Promo != null;
+    public string TextePromo => Promo == null ? "" : $"promo -{Promo.Pourcent} % incluse";
+    public string Bouton => Complet ? Langue.T("Liste d'attente", "Waiting list") : Langue.T("Choisir mon siège", "Choose my seat");
     public int Restantes => Depart.Capacite - Depart.PlacesOccupees;
     public string Places => Restantes == 0 ? Langue.T("Complet", "Full") : Restantes <= 5
         ? Langue.T($"Plus que {Restantes} place(s)", $"Only {Restantes} seat(s) left") : Langue.T($"{Restantes} places libres", $"{Restantes} free seats");
     public bool Complet => Restantes == 0;
     public string Car => $"{Depart.Vehicule!.Modele} · V{Depart.Vague}";
 }
+
+/// <summary>Un jour de la bande des 7 jours (avec le nombre de départs).</summary>
+public record JourItem(DateTime Date, int Departs, bool Choisi)
+{
+    public string Libelle => Date.ToString("ddd d MMM");
+    public string Nombre => Departs == 0 ? Langue.T("aucun départ", "no trip") : Langue.T($"{Departs} départ(s)", $"{Departs} trip(s)");
+    public bool Aucun => Departs == 0;
+}
+
+/// <summary>Une proposition quand il n'y a aucun départ : un autre jour, ou une autre destination le même jour.</summary>
+public record PropositionItem(string Titre, string Detail, string Bouton, DateTime Jour, Agence? Arrivee);
 
 /// <summary>Une destination proposée sur l'accueil (une ligne du réseau, avec son prix de départ).</summary>
 public record DestinationItem(Ligne Ligne, string Titre, string Prix, string Duree);
@@ -75,7 +91,10 @@ public class ClientViewModel : ViewModelBase
         RechercherCommand = new Commande(Rechercher);
         JourPrecedentCommand = new Commande(() => ChangerJour(-1), () => _jour > DateTime.Today);
         JourSuivantCommand = new Commande(() => ChangerJour(+1), () => _jour < DateTime.Today.AddDays(60));
-        ChoisirOffreCommand = new Commande(p => { if (p is OffreItem o && !o.Complet) ChoisirOffre(o); });
+        ChoisirOffreCommand = new Commande(p => { if (p is OffreItem o) { if (o.Complet) InscrireAttente(o); else ChoisirOffre(o); } });
+        ChoisirJourCommand = new Commande(p => { if (p is JourItem j) { _jour = j.Date; OnPropertyChanged(nameof(JourTexte)); Rechercher(); } });
+        PropositionCommand = new Commande(p => { if (p is PropositionItem x) Proposition(x); });
+        AvertirCommand = new Commande(Avertir);
         SiegeCommand = new Commande(p => { if (p is SiegeItem s) CliquerSiege(s); });
         RetourRechercheCommand = new Commande(() => { LibererSieges(); Etape = 1; });
         VersPaiementCommand = new Commande(VersPaiement, () => Passagers.Count > 0);
@@ -227,15 +246,100 @@ public class ClientViewModel : ViewModelBase
     private void Rechercher()
     {
         Offres.Clear();
-        if (VilleDepart == null || VilleArrivee == null) { MessageRecherche = Langue.T("Choisissez la ville de départ et la ville d'arrivée.", "Choose where you leave from and where you are going."); return; }
-        if (VilleDepart.Id == VilleArrivee.Id) { MessageRecherche = Langue.T("La ville d'arrivée doit être différente de la ville de départ.", "The destination must be different from the departure city."); return; }
+        Propositions.Clear();
+        Jours.Clear();
+        if (VilleDepart == null || VilleArrivee == null) { MessageRecherche = Langue.T("Choisissez la ville de départ et la ville d'arrivée.", "Choose where you leave from and where you are going."); MajRecherche(); return; }
+        if (VilleDepart.Id == VilleArrivee.Id) { MessageRecherche = Langue.T("La ville d'arrivée doit être différente de la ville de départ.", "The destination must be different from the departure city."); MajRecherche(); return; }
         Session.Vente.LibererExpirees(DateTime.Now);
         foreach (var d in Session.Clients.Rechercher(VilleDepart.Id, VilleArrivee.Id, _jour, DateTime.Now).Where(d => _classe == null || d.Classe == _classe))
-            Offres.Add(new OffreItem(d));
+            Offres.Add(new OffreItem(d) { Promo = Session.Communication.PromoAuto(d, DateTime.Now) });
+
+        // La bande des 7 jours : le nombre de départs sous chaque date
+        var debut = _jour.AddDays(-3) < DateTime.Today ? DateTime.Today : _jour.AddDays(-3);
+        for (int i = 0; i < 7; i++)
+        {
+            var j = debut.AddDays(i);
+            Jours.Add(new JourItem(j, Session.Clients.CompterDeparts(VilleDepart.Id, VilleArrivee.Id, j, DateTime.Now), j == _jour));
+        }
+
         MessageRecherche = Offres.Count == 0
-            ? Langue.T($"Aucun voyage {VilleDepart.Ville} → {VilleArrivee.Ville} en vente ce jour-là. Essayez un autre jour.",
-                       $"No {VilleDepart.Ville} → {VilleArrivee.Ville} trip on sale that day. Try another day.")
-            : Langue.T($"{Offres.Count} voyage(s) {VilleDepart.Ville} → {VilleArrivee.Ville}", $"{Offres.Count} trip(s) {VilleDepart.Ville} → {VilleArrivee.Ville}");
+            ? Langue.T($"Aucun départ {VilleDepart.Ville} → {VilleArrivee.Ville} le {_jour:dddd d MMMM}.", $"No {VilleDepart.Ville} → {VilleArrivee.Ville} trip on {_jour:dddd d MMMM}.")
+            : Langue.T($"{Offres.Count} départ(s) {VilleDepart.Ville} → {VilleArrivee.Ville} le {_jour:dddd d MMMM}", $"{Offres.Count} trip(s) {VilleDepart.Ville} → {VilleArrivee.Ville} on {_jour:dddd d MMMM}");
+        if (Offres.Count == 0) Proposer();
+        MajRecherche();
+    }
+
+    /// <summary>Aucun départ : on propose les jours les plus proches qui ont des places, et les autres destinations ce jour-là.</summary>
+    private void Proposer()
+    {
+        if (VilleDepart == null || VilleArrivee == null) return;
+        foreach (int sens in new[] { -1, +1 })
+            for (int k = 1; k <= 7; k++)
+            {
+                var j = _jour.AddDays(sens * k);
+                if (j < DateTime.Today) break;
+                var departs = Session.Clients.Rechercher(VilleDepart.Id, VilleArrivee.Id, j, DateTime.Now).Where(d => !d.Complet).ToList();
+                if (departs.Count == 0) continue;
+                int prix = departs.Min(d => Tarifs.PrixRemise(Tarifs.PrixBillet(d.Ligne!, d.Classe), Session.Communication.PromoAuto(d, DateTime.Now)?.Pourcent ?? 0));
+                Propositions.Add(new PropositionItem($"{j:dddd d MMMM} · {(sens < 0 ? Langue.T("avant", "before") : Langue.T("après", "after"))}",
+                    $"{departs.Count} départ(s) · premier à {departs[0].DateHeure:HH:mm} · dès {Tarifs.Fcfa(prix)}", Langue.T("Voir ces départs", "See these trips"), j, null));
+                break;
+            }
+        foreach (var autre in Agences.Where(a => a.Id != VilleDepart.Id && a.Id != VilleArrivee.Id))
+        {
+            int n = Session.Clients.CompterDeparts(VilleDepart.Id, autre.Id, _jour, DateTime.Now);
+            if (n > 0) Propositions.Add(new PropositionItem($"{VilleDepart.Ville} → {autre.Ville} · {Langue.T("ce jour-là", "that day")}",
+                $"{n} départ(s)", Langue.T("Voir", "See"), _jour, autre));
+        }
+    }
+
+    public ObservableCollection<JourItem> Jours { get; } = new();
+    public ObservableCollection<PropositionItem> Propositions { get; } = new();
+    public bool AucuneOffre => Offres.Count == 0 && VilleDepart != null && VilleArrivee != null && VilleDepart.Id != VilleArrivee.Id;
+    public bool AOffres => Offres.Count > 0;
+    public ICommand ChoisirJourCommand { get; private set; } = null!;
+    public ICommand PropositionCommand { get; private set; } = null!;
+    public ICommand AvertirCommand { get; private set; } = null!;
+    private string _messageAttente = "";
+    public string MessageAttente { get => _messageAttente; private set => Changer(ref _messageAttente, value); }
+    private void MajRecherche()
+    {
+        OnPropertyChanged(nameof(AucuneOffre)); OnPropertyChanged(nameof(AOffres));
+        MessageAttente = "";
+    }
+
+    private void Proposition(PropositionItem p)
+    {
+        if (p.Arrivee != null) { _arrivee = Agences.FirstOrDefault(a => a.Id == p.Arrivee.Id); OnPropertyChanged(nameof(VilleArrivee)); }
+        _jour = p.Jour.Date;
+        OnPropertyChanged(nameof(JourTexte));
+        Rechercher();
+    }
+
+    private Ligne? LigneRecherchee => VilleDepart == null || VilleArrivee == null ? null
+        : Destinations.Select(d => d.Ligne).FirstOrDefault(l => l.AgenceDepartId == VilleDepart.Id && l.AgenceArriveeId == VilleArrivee.Id);
+
+    /// <summary>>>> LISTE D'ATTENTE : prévenu(e) dès qu'un départ est ajouté ce jour-là (aucun départ).</summary>
+    private void Avertir()
+    {
+        if (Session.Client == null || LigneRecherchee is not Ligne ligne) return;
+        MessageAttente = Session.Attente.Inscrire(Session.Client.Id, null, ligne.Id, _jour, false, DateTime.Now)
+            ?? Langue.T("C'est noté : vous serez prévenu(e) (notification et e-mail) dès qu'un départ est ajouté ce jour-là.", "Done: you will be notified as soon as a trip is added that day.");
+    }
+
+    /// <summary>>>> LISTE D'ATTENTE : départ complet. Gratuit ; une place libérée est gardée 15 min pour le premier inscrit.</summary>
+    private void InscrireAttente(OffreItem o)
+    {
+        if (Session.Client == null) return;
+        var r1 = System.Windows.MessageBox.Show(
+            $"Le départ de {o.Heure} est complet.\n\nVous inscrire en liste d'attente ? C'est gratuit : si une place se libère, elle vous est gardée 15 minutes et vous êtes prévenu(e) par notification et par e-mail.",
+            "Liste d'attente", System.Windows.MessageBoxButton.YesNo, System.Windows.MessageBoxImage.Question);
+        if (r1 != System.Windows.MessageBoxResult.Yes) return;
+        var r2 = System.Windows.MessageBox.Show(
+            "Si aucune place ne se libère, voulez-vous qu'une place vous soit gardée sur le prochain départ qui a des places ?\n(Vous recevrez seulement la demande de paiement.)",
+            "Liste d'attente", System.Windows.MessageBoxButton.YesNo, System.Windows.MessageBoxImage.Question);
+        MessageAttente = Session.Attente.Inscrire(Session.Client.Id, o.Depart.Id, o.Depart.LigneId, o.Depart.DateHeure, r2 == System.Windows.MessageBoxResult.Yes, DateTime.Now)
+            ?? Langue.T($"Vous êtes inscrit(e) en liste d'attente pour le départ de {o.Heure}.", $"You are on the waiting list for the {o.Heure} trip.");
     }
 
     // ---------------- 2. Sièges + passagers ----------------
@@ -262,8 +366,17 @@ public class ClientViewModel : ViewModelBase
         Colonnes = PlanDuCar.Colonnes(o.Depart.Vehicule!);
         Sieges.Clear();
         foreach (var c in PlanDuCar.Cases(o.Depart.Vehicule!)) Sieges.Add(new SiegeItem { Numero = c.Numero, EstAllee = c.EstAllee });
-        MettreAJourSieges();
         MessageSieges = "";
+        // Liste d'attente : une place gardée pour ce client sur ce départ est déjà à lui (il n'a plus qu'à payer)
+        foreach (var p in Session.Departs.Places(o.Depart.Id).Where(p => p.Statut == StatutPlace.Verrouille && p.VerrouilleePar == Verrou && p.VerrouilleeJusqua > DateTime.Now))
+        {
+            var passager = new PassagerItem(p.Numero, RecalculerTotal) { Telephone = Session.Client!.Telephone };
+            if (Passagers.Count == 0) { passager.Nom = Session.Client.Nom; passager.Cni = Session.Client.Cni; }
+            Passagers.Add(passager);
+            _finVerrou = p.VerrouilleeJusqua;
+            MessageSieges = Langue.T($"Le siège {p.Numero:00} vous est gardé (liste d'attente) : il ne reste plus qu'à payer.", $"Seat {p.Numero:00} is held for you (waiting list): you just have to pay.");
+        }
+        MettreAJourSieges();
         OnPropertyChanged(nameof(TitreOffre));
         Etape = 2;
         RecalculerTotal();

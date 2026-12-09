@@ -188,6 +188,17 @@ public class DepotClients
     }
 
     /// <summary>Les voyages encore en vente sur une ligne (ville de départ → ville d'arrivée) un jour donné.</summary>
+    /// <summary>Le nombre de départs en vente ce jour-là sur ce trajet (bande des 7 jours de la recherche).</summary>
+    public int CompterDeparts(int agenceDepart, int agenceArrivee, DateTime jour, DateTime maintenant)
+    {
+        using var c = _db.Ouvrir();
+        return (int)Scalaire(c, """
+            SELECT COUNT(*) FROM Departs d JOIN Lignes l ON l.Id = d.LigneId
+            WHERE l.AgenceDepartId = $a AND l.AgenceArriveeId = $b AND d.Statut = 0
+              AND d.DateHeure >= $debut AND d.DateHeure < $fin AND d.DateHeure > $m
+            """, null, ("$a", agenceDepart), ("$b", agenceArrivee), ("$debut", Texte(jour.Date)), ("$fin", Texte(jour.Date.AddDays(1))), ("$m", Texte(maintenant)));
+    }
+
     public List<Depart> Rechercher(int agenceDepart, int agenceArrivee, DateTime jour, DateTime maintenant)
     {
         using var c = _db.Ouvrir();
