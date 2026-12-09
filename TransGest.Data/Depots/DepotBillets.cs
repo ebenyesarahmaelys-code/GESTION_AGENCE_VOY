@@ -16,7 +16,51 @@ public class DepotBillets
         "SELECT Id, ReservationId, Numero, EmisLe, Statut FROM Billets ";
 
     // >>> FONCTIONNALITE : ÉMETTRE UN BILLET après le paiement
-    public Billet? Emettre(int reservationId) => null; // TODO
+    // Renvoie le billet, ou null si la réservation n'existe pas ou n'est pas payée.
+    public Billet? Emettre(int reservationId)
+    {
+        // Un billet existe déjà pour cette réservation : on le renvoie, sans en créer un second.
+        var existant = TrouverParReservation(reservationId);
+        if (existant != null) return existant;
+
+        using var c = _db.Ouvrir();
+
+        // La réservation doit exister et être payée.
+        using var cmdStatut = Commande(c, "SELECT Statut FROM Reservations WHERE Id = @id", ("@id", reservationId));
+        object? statut = cmdStatut.ExecuteScalar();
+        if (statut == null) return null;
+        if ((StatutReservation)Convert.ToInt32(statut) != StatutReservation.Payee) return null;
+
+        // Code de l'agence de départ de la ligne (ex. YDE).
+        using var cmdCode = Commande(c,
+            "SELECT a.Code FROM Reservations r " +
+            "JOIN Departs d ON d.Id = r.DepartId " +
+            "JOIN Lignes l ON l.Id = d.LigneId " +
+            "JOIN Agences a ON a.Id = l.AgenceDepartId " +
+            "WHERE r.Id = @id", ("@id", reservationId));
+        string? codeAgence = cmdCode.ExecuteScalar() as string;
+        if (string.IsNullOrWhiteSpace(codeAgence)) return null;
+
+        // Numéro suivant : on compte les billets déjà émis aujourd'hui pour cette agence.
+        DateTime maintenant = DateTime.Now;
+        string prefixe = FormaterNumero(maintenant, codeAgence, 0);
+        prefixe = prefixe[..^4]; // on enlève le "0000" final
+        int rang = (int)Compter(c, "SELECT COUNT(*) FROM Billets WHERE Numero LIKE @p", ("@p", prefixe + "%")) + 1;
+        string numero = FormaterNumero(maintenant, codeAgence, rang);
+
+        Executer(c, "INSERT INTO Billets (ReservationId, Numero, EmisLe, Statut) VALUES (@r, @n, @e, @s)",
+            ("@r", reservationId), ("@n", numero), ("@e", maintenant), ("@s", (int)StatutBillet.Valide));
+        var billet = new Billet
+        {
+            Id = (int)DernierId(c),
+            ReservationId = reservationId,
+            Numero = numero,
+            EmisLe = maintenant,
+            Statut = StatutBillet.Valide
+        };
+        _db.Journaliser(c, $"Billet émis : {numero} (réservation n°{reservationId})");
+        return billet;
+    }
 
     // >>> FONCTIONNALITE : RETROUVER UN BILLET PAR RÉSERVATION
     public Billet? TrouverParReservation(int reservationId)
