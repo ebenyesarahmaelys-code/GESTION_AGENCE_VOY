@@ -169,9 +169,10 @@ public sealed class SectionClients : SectionCrud
         var x = (Client)l;
         return new() { ["nom"] = x.Nom, ["tel"] = x.Telephone, ["cni"] = x.Cni, ["email"] = x.Email };
     }
-    public override string? Ajouter(Func<string, string> t, Func<string, object?> c) => Session.Admin.AjouterClient(t("nom"), t("tel"), t("cni"), t("email"), Admin);
-    public override string? Modifier(object l, Func<string, string> t, Func<string, object?> c) => Session.Admin.ModifierClient(((Client)l).Id, t("nom"), t("tel"), t("cni"), t("email"), Admin);
-    public override string? Supprimer(object l) => Session.Admin.SupprimerClient(((Client)l).Id, Admin);
+    // Enregistrement par le dépôt des clients de Tracy (TransGest.Data/Depots/DepotClients.cs) ; l'e-mail est ajouté par l'application
+    public override string? Ajouter(Func<string, string> t, Func<string, object?> c) => DepotsEquipe.AjouterClient(t("nom"), t("tel"), t("cni"), t("email"));
+    public override string? Modifier(object l, Func<string, string> t, Func<string, object?> c) => DepotsEquipe.ModifierClient(((Client)l).Id, t("nom"), t("tel"), t("cni"), t("email"));
+    public override string? Supprimer(object l) => DepotsEquipe.SupprimerClient(((Client)l).Id);
     public override string Nom(object l) => ((Client)l).Nom;
 }
 
