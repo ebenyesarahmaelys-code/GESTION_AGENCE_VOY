@@ -3,7 +3,7 @@ using static TransGest.Data.BaseDeDonnees;
 namespace TransGest.Data.Depots;
 
 // =====================================================================
-// DÉPÔT DES BILLETS : Tracy (branche feature/billets)
+// DÉPÔT DES BILLETS : Tracy (branches feature/billets et feature/historique-ventes)
 // Chaque action importante est notée avec _db.Journaliser(c, "...") (l'admin la voit en direct).
 // =====================================================================
 public class DepotBillets
@@ -101,8 +101,23 @@ public class DepotBillets
         return r.Read() ? Lire(r) : null;
     }
 
-    // >>> FONCTIONNALITE : HISTORIQUE DES VENTES entre deux dates (branche feature/historique-ventes)
-    public List<Reservation> Ventes(DateTime debut, DateTime fin) => new(); // TODO
+    // >>> FONCTIONNALITE : HISTORIQUE DES VENTES entre deux dates
+    /// <summary>
+    /// Renvoie les réservations payées créées entre deux dates (la journée de fin est comprise),
+    /// de la plus récente à la plus ancienne.
+    /// </summary>
+    public List<Reservation> Ventes(DateTime debut, DateTime fin)
+    {
+        using var c = _db.Ouvrir();
+        using var cmd = Commande(c,
+            "SELECT Id, DepartId, ClientId, NumeroSiege, Montant, VendeurId, CreeeLe, Statut FROM Reservations " +
+            "WHERE Statut = @payee AND CreeeLe >= @debut AND CreeeLe < @fin ORDER BY CreeeLe DESC",
+            ("@payee", (int)StatutReservation.Payee), ("@debut", debut.Date), ("@fin", fin.Date.AddDays(1)));
+        using var r = cmd.ExecuteReader();
+        var liste = new List<Reservation>();
+        while (r.Read()) liste.Add(LireReservation(r));
+        return liste;
+    }
 
     // ------------------------------------------------------------------
     // Forme du numéro de billet : TG-jjMM-CODEAGENCE-0000 (ex. TG-0712-YDE-0042)
@@ -119,5 +134,20 @@ public class DepotBillets
             Numero = r.GetString(2),
             EmisLe = r.GetDateTime(3),
             Statut = (StatutBillet)r.GetInt32(4)
+        };
+
+    // Transforme une ligne du résultat SQL en objet Reservation.
+    // Ordre des colonnes : 0 Id, 1 DepartId, 2 ClientId, 3 NumeroSiege, 4 Montant, 5 VendeurId, 6 CreeeLe, 7 Statut
+    private static Reservation LireReservation(MySqlConnector.MySqlDataReader r) =>
+        new()
+        {
+            Id = r.GetInt32(0),
+            DepartId = r.GetInt32(1),
+            ClientId = r.GetInt32(2),
+            NumeroSiege = r.GetInt32(3),
+            Montant = r.GetDecimal(4),
+            VendeurId = r.IsDBNull(5) ? null : r.GetInt32(5),
+            CreeeLe = r.GetDateTime(6),
+            Statut = (StatutReservation)r.GetInt32(7)
         };
 }
