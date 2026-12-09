@@ -35,6 +35,8 @@ Plusieurs PC : voir `docs/INSTALLATION_RESEAU.md`.
 | Administrateur | Postes, lignes et tarifs, bus et chauffeurs, clients, comptes et rôles, promotions, règles de vente, rapports des agences, journal, statistiques |
 | Client | Créer un compte, réserver et payer en ligne, voir ses voyages, points fidélité |
 
+Mot de passe oublié : le voyageur reçoit un code par e-mail (Gmail de l'agence), ou passe au guichet avec sa CNI. Voir `docs/MOT_DE_PASSE_OUBLIE.md`.
+
 Promotions et fidélité : la meilleure promotion en cours s'applique toute seule. Les clients fidèles ont une réduction automatique (Argent à 40 points : -5 %, Or à 100 points : -10 %).
 
 ## Machines interconnectées
