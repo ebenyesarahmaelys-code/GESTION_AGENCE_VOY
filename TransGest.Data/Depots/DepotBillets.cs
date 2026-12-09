@@ -119,6 +119,41 @@ public class DepotBillets
         return liste;
     }
 
+    // >>> FONCTIONNALITE : HISTORIQUE DÉTAILLÉ DES VENTES
+    /// <summary>
+    /// Comme Ventes, mais avec le nom du client, le trajet, le vendeur et le numéro de billet,
+    /// prêt à être affiché dans un tableau.
+    /// </summary>
+    public List<VenteDetail> VentesDetaillees(DateTime debut, DateTime fin)
+    {
+        using var c = _db.Ouvrir();
+        using var cmd = Commande(c,
+            "SELECT r.Id, r.CreeeLe, cl.Nom, ad.Ville, aa.Ville, r.NumeroSiege, r.Montant, IFNULL(e.Nom,''), IFNULL(b.Numero,'') " +
+            "FROM Reservations r " +
+            "JOIN Clients cl ON cl.Id = r.ClientId " +
+            "JOIN Departs d ON d.Id = r.DepartId " +
+            "JOIN Lignes l ON l.Id = d.LigneId " +
+            "JOIN Agences ad ON ad.Id = l.AgenceDepartId " +
+            "JOIN Agences aa ON aa.Id = l.AgenceArriveeId " +
+            "LEFT JOIN Employes e ON e.Id = r.VendeurId " +
+            "LEFT JOIN Billets b ON b.ReservationId = r.Id " +
+            "WHERE r.Statut = @payee AND r.CreeeLe >= @debut AND r.CreeeLe < @fin ORDER BY r.CreeeLe DESC",
+            ("@payee", (int)StatutReservation.Payee), ("@debut", debut.Date), ("@fin", fin.Date.AddDays(1)));
+        using var r = cmd.ExecuteReader();
+        var liste = new List<VenteDetail>();
+        while (r.Read())
+            liste.Add(new VenteDetail(
+                ReservationId: r.GetInt32(0),
+                Date: r.GetDateTime(1),
+                Client: r.GetString(2),
+                Trajet: $"{r.GetString(3)} → {r.GetString(4)}",
+                Siege: r.GetInt32(5),
+                Montant: r.GetDecimal(6),
+                Vendeur: r.GetString(7),
+                NumeroBillet: r.GetString(8)));
+        return liste;
+    }
+
     // ------------------------------------------------------------------
     // Forme du numéro de billet : TG-jjMM-CODEAGENCE-0000 (ex. TG-0712-YDE-0042)
     private static string FormaterNumero(DateTime date, string codeAgence, int rang) =>
@@ -151,3 +186,14 @@ public class DepotBillets
             Statut = (StatutReservation)r.GetInt32(7)
         };
 }
+
+/// <summary>Une vente de l'historique, prête à être affichée (client, trajet, siège, montant, vendeur, billet).</summary>
+public record VenteDetail(
+    int ReservationId,
+    DateTime Date,
+    string Client,
+    string Trajet,
+    int Siege,
+    decimal Montant,
+    string Vendeur,
+    string NumeroBillet);
