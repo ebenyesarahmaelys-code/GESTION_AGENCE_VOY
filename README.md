@@ -10,8 +10,7 @@ Groupe 3 : EBENYE Sarah, FODOUOP Tracy, KACKTOM Louis, OMPIBA.
 1. Lancer WAMP (icône verte). Une seule fois : phpMyAdmin > SQL > contenu de `docs/installation-mysql.sql` > Exécuter.
 2. Ouvrir `TransGest.sln` dans Visual Studio. `TransGest.App` est le projet de démarrage. F5.
 3. Serveur : **localhost** sur la machine qui a WAMP, sinon son adresse IP.
-4. Comptes de démonstration (mot de passe `demo`) : `admin`, `chef.yde`, `caissier.yde`, `controle.yde`, `caissier.dla`.
-5. Plusieurs fenêtres d'un coup : `powershell -ExecutionPolicy Bypass -File .\Demo.ps1`
+4. Comptes (mot de passe `demo`) : `admin`, `chef.yde`, `caissier.yde`, `controle.yde`, `caissier.dla`.
 
 Plusieurs PC : voir `docs/INSTALLATION_RESEAU.md`.
 
@@ -70,4 +69,3 @@ Chaque écriture dans la base augmente un numéro de version (table `VersionDonn
 | KACKTOM Louis | Dépôts des cars, des chauffeurs et des départs (contrôle des conflits) |
 | OMPIBA | Clients, paiements, billets, historique des ventes |
 
-Pour travailler en équipe : lire `GUIDE_EQUIPE.md`.

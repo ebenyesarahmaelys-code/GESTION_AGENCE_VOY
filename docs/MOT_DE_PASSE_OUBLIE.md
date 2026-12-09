@@ -13,7 +13,7 @@ Le code n'est jamais enregistré en clair dans la base, seulement son empreinte 
 Pas d'e-mail dans le compte, ou pas d'internet : le voyageur vient au guichet avec sa CNI.
 L'agent ouvre **Clients**, choisit le client, tape un nouveau mot de passe dans le dernier champ et enregistre.
 
-## Régler l'envoi des e-mails (une fois, sur le PC qui sert de démonstration)
+## Régler l'envoi des e-mails (une fois, sur le PC qui sert de serveur)
 
 Il faut un compte Gmail pour l'agence, avec la validation en deux étapes activée.
 

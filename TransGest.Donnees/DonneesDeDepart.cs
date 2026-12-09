@@ -5,13 +5,13 @@ using static TransGest.Data.BaseDeDonnees;
 namespace TransGest.Data;
 
 /// <summary>
-/// Données de démonstration : agences, lignes, véhicules, chauffeurs et comptes employés (un rôle par compte).
+/// Données de départ : agences, lignes, véhicules, chauffeurs et comptes employés (un rôle par compte).
 /// Aucun voyage prédéfini : le chef d'agence programme les départs dans son espace « Pilotage ».
 /// Les prix et règles sont des valeurs d'exemple, modifiables par l'administrateur.
 /// </summary>
-public static class Demonstration
+public static class DonneesDeDepart
 {
-    public const string MotDePasseDemo = "demo";
+    public const string MotDePasseParDefaut = "demo";
 
     /// <summary>Remplit le référentiel au premier lancement. Les VOYAGES ne sont pas créés ici : c'est le chef d'agence qui les programme.</summary>
     public static void Preparer(BaseDeDonnees db, DateTime aujourdhui)
@@ -64,7 +64,7 @@ public static class Demonstration
 
         void Compte(string nom, string login, int agence, params Role[] roles)
         {
-            var (hash, sel) = MotDePasse.Creer(MotDePasseDemo);
+            var (hash, sel) = MotDePasse.Creer(MotDePasseParDefaut);
             Executer(c, "INSERT INTO Utilisateurs (Nom, Login, MotDePasseHash, Sel, AgenceId, Actif) VALUES ($n, $l, $h, $s, $a, 1)", tx,
                 ("$n", nom), ("$l", login), ("$h", hash), ("$s", sel), ("$a", agence));
             int id = DernierId(c, tx);

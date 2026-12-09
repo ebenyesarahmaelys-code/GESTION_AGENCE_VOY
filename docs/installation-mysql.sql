@@ -12,4 +12,4 @@ GRANT ALL PRIVILEGES ON transgest_complet.* TO 'transgest'@'%';
 
 FLUSH PRIVILEGES;
 
--- Les tables et les données de démonstration sont créées automatiquement au premier lancement.
+-- Les tables et les données de départ sont créées automatiquement au premier lancement.

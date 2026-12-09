@@ -8,11 +8,11 @@ Exemple : quand la caisse vend un billet sur un PC, le chef d'agence et l'admin 
 
 1. Installer WampServer et le lancer (icône verte).
 2. Ouvrir http://localhost/phpmyadmin, onglet **SQL**, coller le contenu de `installation-mysql.sql`, **Exécuter**.
-3. Lancer TransGest : il se connecte à **localhost** tout seul. Comptes de démo (mot de passe `demo`) : admin, chef.yde, caissier.yde, controle.yde, caissier.dla.
+3. Lancer TransGest : il se connecte à **localhost** tout seul. Comptes (mot de passe `demo`) : admin, chef.yde, caissier.yde, controle.yde, caissier.dla.
 
 Remarque : WAMP propose MySQL (port 3306) et MariaDB (port 3307). L'application utilise **MySQL, port 3306**.
 
-## 2. Pour la démo en réseau (plusieurs machines)
+## 2. En réseau (plusieurs machines)
 
 **Sur la machine serveur (WAMP) :**
 1. Faire l'étape 1 ci-dessus.

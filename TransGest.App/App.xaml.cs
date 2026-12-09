@@ -7,7 +7,7 @@ namespace TransGest.App;
 
 /// <summary>
 /// Démarrage : 1) se connecter à la base MySQL du serveur WAMP (cette machine ou une autre du réseau),
-/// 2) mettre les données de démo,
+/// 2) mettre les données de départ,
 /// 3) afficher la fenêtre de connexion (ou directement un espace, en mode présentation).
 /// </summary>
 public partial class App : Application
@@ -33,7 +33,7 @@ public partial class App : Application
             try
             {
                 db = new BaseDeDonnees(serveur);
-                Demonstration.Preparer(db, DateTime.Now);
+                DonneesDeDepart.Preparer(db, DateTime.Now);
                 Session.Initialiser(db);
                 Configuration.RetenirServeur(serveur);
             }

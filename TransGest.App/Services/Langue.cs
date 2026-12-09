@@ -163,7 +163,6 @@ public static class Langue
         // la carte (onglet « Suivre mon car »)
         ["SUIVRE MON CAR"] = "TRACK MY COACH",
         ["Temps réel"] = "Live",
-        ["Démonstration"] = "Demo",
         ["Votre car"] = "Your coach",
         ["Cliquez sur un car ou une ville pour voir le détail. Molette : zoom · glisser : déplacer."] = "Click a coach or a city for details. Wheel: zoom · drag: move.",
         ["Recentrer"] = "Recenter",
