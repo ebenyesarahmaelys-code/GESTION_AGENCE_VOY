@@ -154,6 +154,18 @@ public class DepotBillets
         return liste;
     }
 
+    // >>> FONCTIONNALITE : TOTAL DES VENTES
+    /// <summary>Renvoie le montant total encaissé (réservations payées) entre deux dates, la journée de fin comprise.</summary>
+    public decimal TotalVentes(DateTime debut, DateTime fin)
+    {
+        using var c = _db.Ouvrir();
+        using var cmd = Commande(c,
+            "SELECT IFNULL(SUM(Montant), 0) FROM Reservations " +
+            "WHERE Statut = @payee AND CreeeLe >= @debut AND CreeeLe < @fin",
+            ("@payee", (int)StatutReservation.Payee), ("@debut", debut.Date), ("@fin", fin.Date.AddDays(1)));
+        return Convert.ToDecimal(cmd.ExecuteScalar());
+    }
+
     // ------------------------------------------------------------------
     // Forme du numéro de billet : TG-jjMM-CODEAGENCE-0000 (ex. TG-0712-YDE-0042)
     private static string FormaterNumero(DateTime date, string codeAgence, int rang) =>
