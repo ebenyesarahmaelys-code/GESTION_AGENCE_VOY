@@ -72,6 +72,8 @@ public class DepotEmployes : IRepository<Employe>
             return "Le mot de passe doit contenir au moins 6 caractères.";
         using var c = _db.Ouvrir();
         string login = e.Login.Trim().ToLowerInvariant();
+                if (Compter(c, "SELECT COUNT(*) FROM Employes WHERE Login = @l", ("@l", login)) > 0)
+            return $"L'identifiant {login} est déjà utilisé.";
         Executer(c, "INSERT INTO Employes (Nom, Telephone, Login, MotDePasseHash, Role, AgenceId, Actif) VALUES (@n, @t, @l, @h, @r, @a, @ac)",
             ("@n", e.Nom.Trim()), ("@t", e.Telephone?.Trim() ?? ""), ("@l", login), ("@h", MotDePasse.Hacher(motDePasse)),
             ("@r", (int)e.Role), ("@a", e.AgenceId > 0 ? (object)e.AgenceId : DBNull.Value), ("@ac", e.Actif ? 1 : 0));
