@@ -138,8 +138,8 @@ public partial class DepotAdmin
     {
         using var c = _db.Ouvrir();
         using var cmd = Commande(c, """
-            SELECT Id, Nom, Telephone, IFNULL(Cni, ''), IFNULL(Email, '') FROM Clients
-            WHERE $t = '' OR Nom LIKE $like OR Telephone LIKE $like OR Cni LIKE $like
+            SELECT Id, Nom, Telephone, IFNULL(NumeroCni, ''), IFNULL(Email, '') FROM Clients
+            WHERE $t = '' OR Nom LIKE $like OR Telephone LIKE $like OR NumeroCni LIKE $like
             ORDER BY Nom LIMIT 500
             """, null, ("$t", recherche.Trim()), ("$like", "%" + recherche.Trim() + "%"));
         var liste = new List<Client>();
@@ -164,9 +164,9 @@ public partial class DepotAdmin
         string? erreur = VerifierClient(nom, telephone, email);
         if (erreur != null) return erreur;
         using var c = _db.Ouvrir();
-        if (cni.Trim() != "" && Scalaire(c, "SELECT COUNT(*) FROM Clients WHERE Cni = $c", null, ("$c", cni.Trim())) > 0)
+        if (cni.Trim() != "" && Scalaire(c, "SELECT COUNT(*) FROM Clients WHERE NumeroCni = $c", null, ("$c", cni.Trim())) > 0)
             return "Un client avec ce numéro de CNI existe déjà.";
-        Executer(c, "INSERT INTO Clients (Nom, Telephone, Cni, Email) VALUES ($n, $t, $c, $e)", null,
+        Executer(c, "INSERT INTO Clients (Nom, Telephone, NumeroCni, Email) VALUES ($n, $t, $c, $e)", null,
             ("$n", nom.Trim()), ("$t", telephone.Trim()), ("$c", cni.Trim()), ("$e", email.Trim()));
         DepotAudit.Ajouter(c, null, adminId, $"Client ajouté : {nom.Trim()}", cni.Trim(), DateTime.Now);
         return null;
@@ -178,9 +178,9 @@ public partial class DepotAdmin
         string? erreur = VerifierClient(nom, telephone, email);
         if (erreur != null) return erreur;
         using var c = _db.Ouvrir();
-        if (cni.Trim() != "" && Scalaire(c, "SELECT COUNT(*) FROM Clients WHERE Cni = $c AND Id <> $id", null, ("$c", cni.Trim()), ("$id", clientId)) > 0)
+        if (cni.Trim() != "" && Scalaire(c, "SELECT COUNT(*) FROM Clients WHERE NumeroCni = $c AND Id <> $id", null, ("$c", cni.Trim()), ("$id", clientId)) > 0)
             return "Un autre client a déjà ce numéro de CNI.";
-        if (Executer(c, "UPDATE Clients SET Nom = $n, Telephone = $t, Cni = $c, Email = $e WHERE Id = $id", null,
+        if (Executer(c, "UPDATE Clients SET Nom = $n, Telephone = $t, NumeroCni = $c, Email = $e WHERE Id = $id", null,
                 ("$n", nom.Trim()), ("$t", telephone.Trim()), ("$c", cni.Trim()), ("$e", email.Trim()), ("$id", clientId)) == 0)
             return "Client introuvable.";
         DepotAudit.Ajouter(c, null, adminId, $"Client modifié : {nom.Trim()}", "", DateTime.Now);
