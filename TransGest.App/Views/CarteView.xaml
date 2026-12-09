@@ -2,19 +2,19 @@
              xmlns="http://schemas.microsoft.com/winfx/2006/xaml/presentation"
              xmlns:x="http://schemas.microsoft.com/winfx/2006/xaml">
 
-    <!-- Carte des cars (positions simulées d'après les horaires). Molette = zoom, glisser = déplacer, clic = détail. -->
+    <!-- Carte du Cameroun : les cars partis (position estimée depuis le GO). Molette = zoom, glisser = déplacer, clic = détail. -->
     <Grid>
         <Grid.ColumnDefinitions>
             <ColumnDefinition Width="*" />
             <ColumnDefinition Width="350" />
         </Grid.ColumnDefinitions>
 
-        <Border x:Name="Cadre" Style="{StaticResource Carte}" Padding="0" ClipToBounds="True" Margin="0,0,16,0" Background="#EAF1F8"
+        <Border x:Name="Cadre" Style="{StaticResource Carte}" Padding="0" ClipToBounds="True" Margin="0,0,16,0" Background="#E4EADC"
                 MouseWheel="OnMolette" MouseLeftButtonDown="OnAppui" MouseMove="OnDeplacement" MouseLeftButtonUp="OnRelache" Cursor="SizeAll">
             <Grid>
                 <Viewbox Stretch="Uniform">
-                    <Canvas Width="1000" Height="786" ClipToBounds="True">
-                        <Canvas x:Name="Monde" Width="1000" Height="786">
+                    <Canvas Width="700" Height="1004" ClipToBounds="True">
+                        <Canvas x:Name="Monde" Width="700" Height="1004">
                             <Canvas.RenderTransform>
                                 <TransformGroup>
                                     <ScaleTransform x:Name="Zoom" />
@@ -30,7 +30,8 @@
                 <StackPanel HorizontalAlignment="Left" VerticalAlignment="Top" Margin="12">
                     <Button Content="+" Style="{StaticResource BoutonContour}" Width="38" Height="34" Background="{StaticResource Panneau}" Click="OnPlus" Margin="0,0,0,6" />
                     <Button Content="−" Style="{StaticResource BoutonContour}" Width="38" Height="34" Background="{StaticResource Panneau}" Click="OnMoins" Margin="0,0,0,6" />
-                    <Button Content="Recentrer" Style="{StaticResource BoutonContour}" Height="34" FontSize="11" Background="{StaticResource Panneau}" Click="OnRecentrer" />
+                    <Button Content="Tout le Cameroun" Style="{StaticResource BoutonContour}" Height="34" FontSize="11" Background="{StaticResource Panneau}" Click="OnRecentrer" Margin="0,0,0,6" />
+                    <Button x:Name="BoutonLignes" Content="Zone des lignes" Style="{StaticResource BoutonContour}" Height="34" FontSize="11" Background="{StaticResource Panneau}" Click="OnZoneLignes" />
                 </StackPanel>
             </Grid>
         </Border>
@@ -41,11 +42,6 @@
                     <TextBlock x:Name="Titre" Text="CARTE DES CARS" Style="{StaticResource Etiquette}" Foreground="{StaticResource Ambre}" />
                     <TextBlock x:Name="Horloge" FontFamily="{StaticResource Mono}" FontSize="24" FontWeight="Bold" Foreground="{StaticResource Texte}" />
                     <TextBlock x:Name="Resume" Foreground="{StaticResource Texte2}" TextWrapping="Wrap" Margin="0,4,0,12" />
-                    <UniformGrid Columns="2" Margin="0,0,0,10">
-                        <RadioButton x:Name="TempsReel" Style="{StaticResource Pastille}" GroupName="ModeCarte" Content="Temps réel" IsChecked="True" Checked="OnModeChange" />
-                        <RadioButton x:Name="Demonstration" Style="{StaticResource Pastille}" GroupName="ModeCarte" Content="Démonstration" Checked="OnModeChange"
-                                     ToolTip="Les voyages du jour roulent en boucle (un trajet en 90 secondes) pour la présentation" />
-                    </UniformGrid>
                     <WrapPanel Margin="0,0,0,8">
                         <Ellipse Width="11" Height="11" Fill="{StaticResource Ambre}" VerticalAlignment="Center" />
                         <TextBlock Text="Standard" Foreground="{StaticResource Discret}" FontSize="12" Margin="5,0,12,0" />
@@ -54,7 +50,7 @@
                         <Ellipse x:Name="LegendeClient" Width="11" Height="11" Fill="{StaticResource Cyan}" VerticalAlignment="Center" />
                         <TextBlock x:Name="LegendeClientTexte" Text="Votre car" Foreground="{StaticResource Discret}" FontSize="12" Margin="5,0,0,0" />
                     </WrapPanel>
-                    <TextBlock Text="Cliquez sur un car ou une ville pour voir le détail. Molette : zoom · glisser : déplacer." Foreground="{StaticResource Discret}"
+                    <TextBlock Text="Les cars apparaissent dès leur départ (GO du contrôleur) et restent jusqu'à l'arrivée confirmée. Position estimée d'après l'heure de départ. Cliquez sur un car ou une ville pour le détail · molette : zoom · glisser : déplacer." Foreground="{StaticResource Discret}"
                                FontSize="12" TextWrapping="Wrap" Margin="0,0,0,12" />
 
                     <!-- La fiche de ce qui est sélectionné (car ou ville) -->

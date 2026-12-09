@@ -46,6 +46,8 @@ public partial class CarteView : UserControl, IFermable
         };
         if (mode != ModeCarte.Client) { LegendeClient.Visibility = Visibility.Collapsed; LegendeClientTexte.Visibility = Visibility.Collapsed; }
 
+        if (mode != ModeCarte.Client) BoutonLignes.Content = "Zone des lignes";
+        else BoutonLignes.Content = "Mon trajet";
         DessinerFond();
         Charger();
         Dessiner();
@@ -59,21 +61,13 @@ public partial class CarteView : UserControl, IFermable
         _pret = true;
     }
 
-    private bool ModeDemo => Demonstration?.IsChecked == true;
-
-    private void OnModeChange(object sender, RoutedEventArgs e)
-    {
-        if (!_pret) return;
-        _minuterie.Interval = TimeSpan.FromMilliseconds(ModeDemo ? 250 : 1000);
-        Recharger();
-    }
-
     private void Recharger() { Charger(); Dessiner(); }
 
     private void Charger()
     {
         var maintenant = DateTime.Now;
-        DateTime du = ModeDemo ? DateTime.Today : maintenant.AddHours(-12), au = ModeDemo ? DateTime.Today.AddDays(1) : maintenant.AddHours(3);
+        // Les cars partis : un voyage parti il y a jusqu'à 2 jours peut encore attendre la confirmation d'arrivée
+        DateTime du = maintenant.AddDays(-2), au = maintenant.AddHours(1);
         _voyages = _mode switch
         {
             ModeCarte.Client => Session.Departs.DuClient(_id, du, au),
@@ -90,18 +84,33 @@ public partial class CarteView : UserControl, IFermable
     private Point? _appui;
     private Point _decalageDepart;
 
-    /// <summary>Position de la souris en coordonnées de la carte (1000 × 786), avant zoom.</summary>
+    /// <summary>Position de la souris en coordonnées de la carte (700 × 1004), avant zoom.</summary>
     private Point PointCarte(MouseEventArgs e) => e.GetPosition((UIElement)Monde.Parent);
 
     private void OnMolette(object sender, MouseWheelEventArgs e) => Zoomer(e.Delta > 0 ? 1.2 : 1 / 1.2, PointCarte(e));
-    private void OnPlus(object sender, RoutedEventArgs e) => Zoomer(1.3, new Point(500, 393));
-    private void OnMoins(object sender, RoutedEventArgs e) => Zoomer(1 / 1.3, new Point(500, 393));
-    private void OnRecentrer(object sender, RoutedEventArgs e) { Zoom.ScaleX = Zoom.ScaleY = 1; Decalage.X = Decalage.Y = 0; Dessiner(); }
+    private static readonly Point Centre = new(Carte.Largeur / 2, Carte.Hauteur / 2);
+    private void OnPlus(object sender, RoutedEventArgs e) => Zoomer(1.3, Centre);
+    private void OnMoins(object sender, RoutedEventArgs e) => Zoomer(1 / 1.3, Centre);
+    private void OnRecentrer(object sender, RoutedEventArgs e) { Zoom.ScaleX = Zoom.ScaleY = 1; Decalage.X = Decalage.Y = 0; DessinerFond(); Dessiner(); }
+
+    /// <summary>Zoom sur le triangle Douala – Yaoundé – Bafoussam (là où roulent les lignes).</summary>
+    private void OnZoneLignes(object sender, RoutedEventArgs e)
+    {
+        Zoom.ScaleX = Zoom.ScaleY = 1;
+        Decalage.X = Decalage.Y = 0;
+        var cible = Carte.Projeter(4.55, 10.6);
+        Zoom.ScaleX = Zoom.ScaleY = 4;
+        Decalage.X = Centre.X - cible.X * 4;
+        Decalage.Y = Centre.Y - cible.Y * 4;
+        Borner();
+        DessinerFond();
+        Dessiner();
+    }
 
     /// <summary>Zoom vers un point : ce qui est sous la souris reste sous la souris.</summary>
     private void Zoomer(double facteur, Point vers)
     {
-        double ancien = Zoom.ScaleX, nouveau = Math.Clamp(ancien * facteur, 1, 6);
+        double ancien = Zoom.ScaleX, nouveau = Math.Clamp(ancien * facteur, 1, 8);
         if (nouveau == ancien) return;
         // point du monde sous la souris
         double mx = (vers.X - Decalage.X) / ancien, my = (vers.Y - Decalage.Y) / ancien;
@@ -109,14 +118,15 @@ public partial class CarteView : UserControl, IFermable
         Decalage.X = vers.X - mx * nouveau;
         Decalage.Y = vers.Y - my * nouveau;
         Borner();
-        Dessiner();   // les étiquettes gardent leur taille à l'écran
+        DessinerFond();   // les noms gardent leur taille à l'écran, et les petites villes apparaissent quand on zoome
+        Dessiner();
     }
 
     private void Borner()
     {
         double s = Zoom.ScaleX;
-        Decalage.X = Math.Clamp(Decalage.X, 1000 - 1000 * s, 0);
-        Decalage.Y = Math.Clamp(Decalage.Y, 786 - 786 * s, 0);
+        Decalage.X = Math.Clamp(Decalage.X, Carte.Largeur - Carte.Largeur * s, 0);
+        Decalage.Y = Math.Clamp(Decalage.Y, Carte.Hauteur - Carte.Hauteur * s, 0);
     }
 
     private void OnAppui(object sender, MouseButtonEventArgs e)
@@ -148,72 +158,126 @@ public partial class CarteView : UserControl, IFermable
     private void DessinerFond()
     {
         Fond.Children.Clear();
+        double k = 1 / Zoom.ScaleX;   // les textes et les traits gardent la même taille à l'écran quand on zoome
+        bool detail = Zoom.ScaleX >= 1.6;
+        Brush B(byte r, byte g, byte b, byte a = 255) => new SolidColorBrush(Color.FromArgb(a, r, g, b));
         var discret = (Brush)FindResource("Discret");
-        var grille = new SolidColorBrush(Color.FromRgb(0xDD, 0xE5, 0xEE));
-        for (int x = 0; x <= 1000; x += 50) Fond.Children.Add(new Line { X1 = x, Y1 = 0, X2 = x, Y2 = 786, Stroke = grille, StrokeThickness = 1 });
-        for (int y = 0; y <= 786; y += 50) Fond.Children.Add(new Line { X1 = 0, Y1 = y, X2 = 1000, Y2 = y, Stroke = grille, StrokeThickness = 1 });
 
-        // Régions (grandes lettres discrètes)
-        foreach (var (nom, p) in Carte.Regions())
-            Texte(Fond, nom, new Point(p.X - 40, p.Y - 10), 20, new SolidColorBrush(Color.FromRgb(0xC4, 0xCE, 0xDA)), gras: true);
-
-        // Océan
-        var ocean = new Polygon { Fill = new SolidColorBrush(Color.FromRgb(0xCF, 0xE0, 0xF2)), Stroke = new SolidColorBrush(Color.FromRgb(0xA9, 0xC4, 0xE0)), StrokeThickness = 2 };
+        // Les pays voisins (vert très pâle) et la mer
+        var ocean = new Polygon { Fill = B(0xCF, 0xE3, 0xF1) };
         foreach (var p in Carte.Ocean()) ocean.Points.Add(p);
         Fond.Children.Add(ocean);
-        Texte(Fond, "Océan Atlantique", Carte.Projeter(3.45, 8.78), 13, new SolidColorBrush(Color.FromRgb(0x4F, 0x7A, 0xA3)), italique: true);
+        foreach (var (nom, p) in Carte.Voisins()) Texte(Fond, nom, p, 10 * k, B(0x8E, 0x9A, 0x86), centre: true);
+        Texte(Fond, "Golfe de Guinée", Carte.Projeter(3.0, 8.6), 10 * k, B(0x5F, 0x8E, 0xB5), italique: true, centre: true);
 
-        // Le fleuve Sanaga
-        var fleuve = new Polyline { Stroke = new SolidColorBrush(Color.FromRgb(0x8D, 0xB3, 0xD9)), StrokeThickness = 3, StrokeLineJoin = PenLineJoin.Round };
-        foreach (var p in Carte.Sanaga()) fleuve.Points.Add(p);
-        Fond.Children.Add(fleuve);
-        var milieu = Carte.Projeter(4.12, 11.15);
-        Texte(Fond, "Sanaga", new Point(milieu.X, milieu.Y + 6), 11, new SolidColorBrush(Color.FromRgb(0x4F, 0x7A, 0xA3)), italique: true);
+        // Le Cameroun : du sahel (nord, beige) à la forêt (sud, vert)
+        var pays = new Polygon { Stroke = B(0x6B, 0x72, 0x80), StrokeThickness = 1.6 * k, StrokeLineJoin = PenLineJoin.Round };
+        pays.Fill = new LinearGradientBrush(new GradientStopCollection
+        {
+            new(Color.FromRgb(0xF1, 0xE4, 0xC3), 0), new(Color.FromRgb(0xE9, 0xE2, 0xBE), 0.3), new(Color.FromRgb(0xDC, 0xE3, 0xBC), 0.5),
+            new(Color.FromRgb(0xC6, 0xDD, 0xB0), 0.68), new(Color.FromRgb(0xAF, 0xD2, 0x9E), 0.82), new(Color.FromRgb(0x9F, 0xC9, 0x8F), 1)
+        }, 90);
+        foreach (var p in Carte.Frontiere()) pays.Points.Add(p);
+        Fond.Children.Add(pays);
 
-        // Le mont Cameroun
+        // Les limites des régions, puis leurs noms
+        foreach (var limite in Carte.LimitesRegions())
+        {
+            var l = new Polyline { Stroke = B(0x9A, 0x8F, 0x78), StrokeThickness = 1 * k, StrokeDashArray = new DoubleCollection { 5, 3 } };
+            foreach (var p in limite) l.Points.Add(p);
+            Fond.Children.Add(l);
+        }
+        // (les limites sortent un peu du pays : on les cache sous un contour qui ne laisse voir que l'intérieur)
+        var geometrie = new PathGeometry(new[] { new PathFigure(Carte.Frontiere()[0], Carte.Frontiere().Skip(1).Select(p => (PathSegment)new LineSegment(p, false)), true) });
+        foreach (UIElement el in Fond.Children.OfType<Polyline>().ToList()) el.Clip = geometrie;
+        foreach (var (nom, p) in Carte.Regions()) Texte(Fond, nom, p, 9 * k, B(0x7C, 0x74, 0x62, 0xC0), gras: true, centre: true);
+
+        // Les parcs, le relief, les lacs et les fleuves
+        foreach (var (nom, c, rx, ry) in Carte.Parcs())
+        {
+            var parc = new Ellipse { Width = rx * 2, Height = ry * 2, Fill = B(0x9C, 0xC4, 0x8F, 0xC0), Stroke = B(0x4F, 0x7A, 0x43), StrokeThickness = 0.8 * k, IsHitTestVisible = false };
+            Canvas.SetLeft(parc, c.X - rx); Canvas.SetTop(parc, c.Y - ry);
+            Fond.Children.Add(parc);
+            if (detail) Texte(Fond, nom, new Point(c.X, c.Y + ry + 2), 8 * k, B(0x3F, 0x66, 0x36), italique: true, centre: true);
+        }
+        foreach (var (nom, p) in Carte.Relief()) Texte(Fond, nom, p, 8.5 * k, B(0x7A, 0x6A, 0x52), italique: true, centre: true);
         var m = Carte.MontCameroun;
-        var mont = new Polygon { Fill = new SolidColorBrush(Color.FromRgb(0xE6, 0xE1, 0xD8)), Stroke = new SolidColorBrush(Color.FromRgb(0xBC, 0xB3, 0xA4)), StrokeThickness = 1.5 };
-        mont.Points.Add(new Point(m.X - 14, m.Y + 10)); mont.Points.Add(new Point(m.X, m.Y - 12)); mont.Points.Add(new Point(m.X + 14, m.Y + 10));
+        var mont = new Polygon { Fill = B(0x8B, 0x7A, 0x63) };
+        mont.Points.Add(new Point(m.X - 6 * k, m.Y + 4 * k)); mont.Points.Add(new Point(m.X, m.Y - 7 * k)); mont.Points.Add(new Point(m.X + 6 * k, m.Y + 4 * k));
         Fond.Children.Add(mont);
-        Texte(Fond, "Mont Cameroun", new Point(m.X - 40, m.Y + 12), 10, discret, italique: true);
+        foreach (var (nom, c, rx, ry) in Carte.Lacs())
+        {
+            var lac = new Ellipse { Width = rx * 2, Height = ry * 2, Fill = B(0xA9, 0xCF, 0xE8), IsHitTestVisible = false };
+            Canvas.SetLeft(lac, c.X - rx); Canvas.SetTop(lac, c.Y - ry);
+            Fond.Children.Add(lac);
+            if (detail || nom == "Lac Tchad") Texte(Fond, nom, new Point(c.X, c.Y + ry + 1), 8 * k, B(0x4F, 0x7A, 0xA3), italique: true, centre: true);
+        }
+        foreach (var (nom, trace) in Carte.Fleuves())
+        {
+            var f = new Polyline { Stroke = B(0x7D, 0xB3, 0xD8), StrokeThickness = 2 * k, StrokeLineJoin = PenLineJoin.Round };
+            foreach (var p in trace) f.Points.Add(p);
+            Fond.Children.Add(f);
+            if (detail) Texte(Fond, nom, trace[trace.Length / 2], 8 * k, B(0x4F, 0x7A, 0xA3), italique: true);
+        }
 
-        // Les routes de toutes les lignes (un seul trait par paire de villes)
+        // Les routes : d'abord les autres routes du pays (beige), puis les lignes TransGest (bleu)
+        foreach (var route in Carte.AutresRoutes())
+        {
+            var r = new Polyline { Stroke = B(0xC9, 0xB8, 0x9A), StrokeThickness = 1.6 * k, StrokeLineJoin = PenLineJoin.Round };
+            foreach (var p in route) r.Points.Add(p);
+            Fond.Children.Add(r);
+        }
         var dejaTracees = new HashSet<string>();
         foreach (var l in Session.Planning.Lignes())
         {
             string cle = string.Join("|", new[] { Carte.Cle(l.Origine), Carte.Cle(l.Destination) }.OrderBy(v => v));
             if (!dejaTracees.Add(cle)) continue;
-            var route = new Polyline { Stroke = new SolidColorBrush(Color.FromRgb(0xC9, 0xCF, 0xD8)), StrokeThickness = 7, StrokeLineJoin = PenLineJoin.Round, StrokeStartLineCap = PenLineCap.Round, StrokeEndLineCap = PenLineCap.Round };
-            var axe = new Polyline { Stroke = new SolidColorBrush(Color.FromArgb(0x90, 0xFF, 0xB0, 0x20)), StrokeThickness = 1.2, StrokeDashArray = new DoubleCollection { 4, 4 } };
-            foreach (var p in Carte.Trace(l.Origine, l.Destination)) { route.Points.Add(p); axe.Points.Add(p); }
+            var route = new Polyline { Stroke = (Brush)FindResource("Ambre"), StrokeThickness = 3 * k, StrokeLineJoin = PenLineJoin.Round, Opacity = 0.85,
+                                       StrokeStartLineCap = PenLineCap.Round, StrokeEndLineCap = PenLineCap.Round };
+            foreach (var p in Carte.Trace(l.Origine, l.Destination)) route.Points.Add(p);
             Fond.Children.Add(route);
-            Fond.Children.Add(axe);
+        }
+        foreach (var (nom, p) in Carte.RoutesNationales())
+        {
+            var panneau = new Border
+            {
+                Background = (Brush)FindResource("Rouge"), CornerRadius = new CornerRadius(2), Padding = new Thickness(3, 0, 3, 0), IsHitTestVisible = false,
+                Child = new TextBlock { Text = nom, FontSize = 7.5, FontWeight = FontWeights.Bold, Foreground = Brushes.White },
+                RenderTransform = new ScaleTransform(k, k)
+            };
+            Canvas.SetLeft(panneau, p.X); Canvas.SetTop(panneau, p.Y);
+            Fond.Children.Add(panneau);
         }
 
-        // Autres villes (repères), villes étapes, puis les villes des agences (cliquables)
-        foreach (var (nom, p) in Carte.AutresVilles())
+        // Les villes : les grandes toujours, les petites quand on zoome. Les gares de l'agence sont cliquables.
+        var gares = Session.Admin.Agences().ToDictionary(a => Carte.Cle(a.Ville), a => a.Ville);
+        foreach (var (cle, p) in Carte.ToutesLesVilles())
         {
-            Rond(Fond, p, 4, new SolidColorBrush(Color.FromRgb(0x9A, 0xA3, 0xAF)), null);
-            Texte(Fond, nom, new Point(p.X + 6, p.Y - 7), 10, new SolidColorBrush(Color.FromRgb(0x5B, 0x64, 0x72)));
-        }
-        foreach (var etape in Carte.VillesEtapes)
-        {
-            var p = Carte.PointEtape(etape);
-            Rond(Fond, p, 6, new SolidColorBrush(Color.FromRgb(0x6B, 0x72, 0x80)), null);
-            Texte(Fond, Carte.Joli(etape), new Point(p.X + 8, p.Y - 8), 11, discret);
+            bool grande = Carte.GrandesVilles.Contains(cle) || gares.ContainsKey(cle);
+            if (!grande && !detail) continue;
+            Rond(Fond, p, (grande ? 7 : 5) * k, (Brush)FindResource("Blanc"), (Brush)FindResource("Texte"), (grande ? 1.6 : 1.1) * k);
+            Texte(Fond, Carte.Joli(cle), new Point(p.X + 5 * k, p.Y - 7 * k), (grande ? 11 : 9) * k, (Brush)FindResource("Texte"), gras: grande, halo: true);
         }
         foreach (var a in Session.Admin.Agences())
         {
             var p = Carte.PointVille(a.Ville);
-            var zone = new Ellipse { Width = 40, Height = 40, Fill = Brushes.Transparent, Cursor = Cursors.Hand, ToolTip = $"{a.Nom} : cliquez pour le détail" };
-            Canvas.SetLeft(zone, p.X - 20); Canvas.SetTop(zone, p.Y - 20);
+            Rond(Fond, p, 9 * k, (Brush)FindResource("Ambre"), (Brush)FindResource("Blanc"), 2 * k);
+            var zone = new Ellipse { Width = 26 * k, Height = 26 * k, Fill = Brushes.Transparent, Cursor = Cursors.Hand, ToolTip = $"{a.Nom} : cliquez pour le détail" };
+            Canvas.SetLeft(zone, p.X - 13 * k); Canvas.SetTop(zone, p.Y - 13 * k);
             string ville = a.Ville;
             zone.MouseLeftButtonDown += (_, e) => { e.Handled = true; ChoisirVille(ville); };
-            Rond(Fond, p, 20, (Brush)FindResource("Fond"), (Brush)FindResource("Texte"), 2.5);
-            Rond(Fond, p, 7, (Brush)FindResource("Texte"), null);
-            Texte(Fond, a.Ville, new Point(p.X + 14, p.Y - 28), 19, (Brush)FindResource("Texte"), gras: true);
-            Texte(Fond, $"{a.Code} · {a.Nom.Split('—').Last().Trim()}", new Point(p.X + 14, p.Y - 5), 11, discret, mono: true);
             Fond.Children.Add(zone);
+        }
+
+        // L'échelle et le nord
+        double km100 = (Carte.Projeter(0, 9.9) - Carte.Projeter(0, 9.0)).Length;   // 100 km ≈ 0,9° de longitude à l'équateur
+        var bas = new Point((Carte.Largeur - 20 - km100 * k * 1) - 10, Carte.Hauteur - 30);
+        if (Zoom.ScaleX < 1.05)
+        {
+            Fond.Children.Add(new Rectangle { Width = km100, Height = 4, Fill = (Brush)FindResource("Texte2"), IsHitTestVisible = false });
+            Canvas.SetLeft(Fond.Children[^1], bas.X); Canvas.SetTop(Fond.Children[^1], bas.Y);
+            Texte(Fond, "100 km", new Point(bas.X, bas.Y + 6), 9, (Brush)FindResource("Texte2"));
+            Texte(Fond, "N ↑", new Point(Carte.Largeur - 40, 16), 14, (Brush)FindResource("Texte2"), gras: true);
         }
     }
 
@@ -234,12 +298,12 @@ public partial class CarteView : UserControl, IFermable
         var discret = (Brush)FindResource("Discret");
         double echelle = 1 / Zoom.ScaleX;   // les marqueurs gardent leur taille à l'écran quand on zoome
 
-        _positions = _voyages.Select(d => Carte.Positionner(d, maintenant, ModeDemo)).Where(p => p != null).Select(p => p!).ToList();
-        foreach (var p in _positions.OrderBy(p => p.Etat.StartsWith("En route") ? 0 : 1))
+        _positions = _voyages.Select(d => Carte.Positionner(d, maintenant)).Where(p => p != null).Select(p => p!).ToList();
+        foreach (var p in _positions)
         {
             var d = p.Depart;
             Brush couleur = _mode == ModeCarte.Client ? cyan : d.Classe == Classe.Vip ? or : ambre;
-            bool enRoute = p.Etat.StartsWith("En route");
+            bool enRoute = true;
             bool choisi = _carChoisi == d.Id;
 
             var groupe = new Canvas { Cursor = Cursors.Hand, Background = Brushes.Transparent };
@@ -270,21 +334,14 @@ public partial class CarteView : UserControl, IFermable
             groupe.MouseLeftButtonDown += (_, e) => { e.Handled = true; ChoisirCar(id); };
             Cars.Children.Add(groupe);
 
-            string detail = p.Etat switch
-            {
-                "À quai" => $"Départ à {d.DateHeure:HH:mm} · {d.Vehicule.Immatriculation} · {d.PlacesOccupees}/{d.Capacite} places",
-                "Arrivé" => $"Arrivé vers {p.Arrivee:HH:mm} · {d.Vehicule.Immatriculation}",
-                _ => $"Prochaine étape : {Carte.ProchaineEtape(d.Ligne!.Origine, d.Ligne.Destination, p.Progression)} · arrivée {p.Arrivee:HH:mm}"
-            };
-            liste.Add(new CarListe(d.Id, $"{d.DateHeure:HH:mm} · {d.Ligne}", detail, p.Etat.ToUpperInvariant(), p.Progression * 100,
-                enRoute ? couleur : p.Etat == "Arrivé" ? vert : discret));
+            string detail = $"Parti à {d.ParLe:HH:mm} · prochaine étape : {Carte.ProchaineEtape(d.Ligne!.Origine, d.Ligne.Destination, p.Progression)} · arrivée prévue {p.Arrivee:HH:mm}";
+            liste.Add(new CarListe(d.Id, $"{d.Vehicule.Immatriculation} · {d.Ligne}", detail, p.Etat.ToUpperInvariant(), p.Progression * 100, couleur));
         }
 
         Liste.ItemsSource = liste;
-        int enRouteNb = _positions.Count(p => p.Etat.StartsWith("En route"));
         Resume.Text = _positions.Count == 0
-            ? (_mode == ModeCarte.Client ? ProchainVoyageClient() : "Aucun car sur la route en ce moment. Essayez le mode Démonstration.")
-            : $"{enRouteNb} car(s) sur la route · {_positions.Count(p => p.Etat == "À quai")} à quai · {_positions.Count(p => p.Etat == "Arrivé")} arrivé(s)";
+            ? (_mode == ModeCarte.Client ? ProchainVoyageClient() : "Aucun car sur la route en ce moment. Un car apparaît ici dès que le contrôleur appuie sur GO.")
+            : $"{_positions.Count} car(s) sur la route";
         MettreAJourFiche();
     }
 
@@ -293,8 +350,8 @@ public partial class CarteView : UserControl, IFermable
         var prochain = Session.Departs.DuClient(_id, DateTime.Now, DateTime.Now.AddDays(60)).FirstOrDefault();
         return prochain == null
             ? Langue.T("Aucun voyage à venir. Réservez un trajet pour le suivre ici.", "No upcoming trip. Book a trip to track it here.")
-            : Langue.T($"Votre prochain car : {prochain.Ligne}, le {prochain.DateHeure:dd/MM à HH:mm}. Il apparaîtra sur la carte 3 h avant le départ.",
-                       $"Your next coach: {prochain.Ligne}, on {prochain.DateHeure:dd/MM at HH:mm}. It will appear on the map 3 h before departure.");
+            : Langue.T($"Votre prochain car : {prochain.Ligne}, le {prochain.DateHeure:dd/MM à HH:mm}. Il apparaîtra sur la carte dès son départ.",
+                       $"Your next coach: {prochain.Ligne}, on {prochain.DateHeure:dd/MM at HH:mm}. It will appear on the map as soon as it leaves.");
     }
 
     // ==================================================================
@@ -314,9 +371,9 @@ public partial class CarteView : UserControl, IFermable
             FicheTitre.Text = $"{d.Ligne} · {d.DateHeure:HH:mm}";
             var lignes = new List<string>
             {
-                $"{p.Etat} · {(int)(p.Progression * 100)} % du trajet",
-                p.Etat.StartsWith("En route") ? $"Prochaine étape : {Carte.ProchaineEtape(d.Ligne!.Origine, d.Ligne.Destination, p.Progression)}" : "",
-                $"Arrivée prévue à {p.Arrivee:HH:mm}",
+                $"{p.Etat} · {(int)(p.Progression * 100)} % du trajet (estimé)",
+                $"Parti à {d.ParLe:HH:mm} · prochaine étape : {Carte.ProchaineEtape(d.Ligne!.Origine, d.Ligne.Destination, p.Progression)}",
+                $"Arrivée prévue vers {p.Arrivee:HH:mm}",
                 $"{d.Vehicule!.Modele} {d.Vehicule.Immatriculation} · {(d.Classe == Classe.Vip ? "VIP" : "Standard")} · vague {d.Vague}",
             };
             if (_mode != ModeCarte.Client)
@@ -334,14 +391,14 @@ public partial class CarteView : UserControl, IFermable
             var departs = aujourdhui.Where(d => d.Ligne!.Origine == ville).ToList();
             var arrivees = aujourdhui.Where(d => d.Ligne!.Destination == ville).ToList();
             var prochain = departs.Where(d => d.DateHeure > DateTime.Now).OrderBy(d => d.DateHeure).FirstOrDefault();
-            var enApproche = _positions.Count(x => x.Depart.Ligne!.Destination == ville && x.Etat.StartsWith("En route"));
+            var enApproche = _positions.Count(x => x.Depart.Ligne!.Destination == ville);
             FicheTitre.Text = ville;
             FicheTexte.Text = string.Join("\n", new[]
             {
                 $"{departs.Count} départ(s) aujourd'hui · {departs.Sum(d => d.PlacesOccupees)} passager(s)",
                 prochain == null ? "Plus de départ aujourd'hui" : $"Prochain départ : {prochain.DateHeure:HH:mm} vers {prochain.Ligne!.Destination} ({prochain.PlacesOccupees}/{prochain.Capacite})",
                 $"{arrivees.Count} arrivée(s) prévue(s) aujourd'hui · {enApproche} car(s) en approche",
-                $"Bus à quai : {_positions.Count(x => x.Depart.Ligne!.Origine == ville && x.Etat == "À quai")}"
+                $"Cars partis de {ville} et encore sur la route : {_positions.Count(x => x.Depart.Ligne!.Origine == ville)}"
             });
             Fiche.Visibility = Visibility.Visible;
         }
@@ -359,14 +416,22 @@ public partial class CarteView : UserControl, IFermable
         c.Children.Add(e);
     }
 
-    private void Texte(Canvas c, string texte, Point p, double taille, Brush couleur, bool gras = false, bool mono = false, bool italique = false)
+    private void Texte(Canvas c, string texte, Point p, double taille, Brush couleur, bool gras = false, bool mono = false, bool italique = false,
+                       bool centre = false, bool halo = false)
     {
         var t = new TextBlock
         {
-            Text = texte, FontSize = taille, Foreground = couleur, FontWeight = gras ? FontWeights.Bold : FontWeights.Normal,
+            Text = texte, FontSize = Math.Max(1, taille), Foreground = couleur, FontWeight = gras ? FontWeights.Bold : FontWeights.Normal,
             FontStyle = italique ? FontStyles.Italic : FontStyles.Normal, IsHitTestVisible = false
         };
         if (mono) t.FontFamily = (FontFamily)FindResource("Mono");
+        // un léger halo blanc rend les noms de villes lisibles sur les routes et les couleurs
+        if (halo) t.Effect = new System.Windows.Media.Effects.DropShadowEffect { Color = Colors.White, BlurRadius = 3, ShadowDepth = 0, Opacity = 1 };
+        if (centre)
+        {
+            t.Measure(new Size(double.PositiveInfinity, double.PositiveInfinity));
+            p = new Point(p.X - t.DesiredSize.Width / 2, p.Y - t.DesiredSize.Height / 2);
+        }
         Canvas.SetLeft(t, p.X); Canvas.SetTop(t, p.Y);
         c.Children.Add(t);
     }
