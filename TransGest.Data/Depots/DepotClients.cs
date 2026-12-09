@@ -76,4 +76,23 @@ public class DepotClients : IRepository<Client>
     {
         if (string.IsNullOrWhiteSpace(c.Nom)) return "Le nom du client est obligatoire.";
         if (c.Nom.Trim().Length > 100) return "Le nom ne doit pas dépasser 100 caractères.";
-        if ((c.Telephone ?? "").Trim().Length > 20) return "Le téléphone ne doit pas dépasser 20
+        if ((c.Telephone ?? "").Trim().Length > 20) return "Le téléphone ne doit pas dépasser 20 caractères.";
+        if ((c.NumeroCni ?? "").Trim().Length > 30) return "Le numéro de CNI ne doit pas dépasser 30 caractères.";
+        return null;
+    }
+
+    // Un texte vide est enregistré comme NULL en base.
+    private static object VideEnNull(string? texte) =>
+        string.IsNullOrWhiteSpace(texte) ? DBNull.Value : texte.Trim();
+
+    // Transforme une ligne du résultat SQL en objet Client.
+    // Ordre des colonnes du SELECT : 0 Id, 1 Nom, 2 Telephone, 3 NumeroCni
+    private static Client Lire(MySqlConnector.MySqlDataReader r) =>
+        new()
+        {
+            Id = r.GetInt32(0),
+            Nom = r.GetString(1),
+            Telephone = r.GetString(2),
+            NumeroCni = r.GetString(3)
+        };
+}
