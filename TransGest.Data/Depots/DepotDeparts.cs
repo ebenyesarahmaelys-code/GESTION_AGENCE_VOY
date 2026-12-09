@@ -23,6 +23,9 @@ public class DepotDeparts : IRepository<Depart>
         JOIN Agences a2 ON a2.Id = l.AgenceArriveeId
         """;
 
+    // Deux départs du même car (ou du même chauffeur) doivent être séparés d'au moins 2 heures.
+    private const int FenetreHeures = 2;
+
     // >>> FONCTIONNALITE : LISTER LES DEPARTS (Read)
     public List<Depart> Lister()
     {
@@ -49,7 +52,7 @@ public class DepotDeparts : IRepository<Depart>
         string? erreur = Verifier(d);
         if (erreur != null) return erreur;
         using var c = _db.Ouvrir();
-        erreur = VerifierLiens(c, d);
+        erreur = VerifierLiens(c, d) ?? VerifierConflits(c, d);
         if (erreur != null) return erreur;
         Executer(c, "INSERT INTO Departs (LigneId, VehiculeId, ChauffeurId, DateHeure, Statut) VALUES (@l, @v, @ch, @dh, @s)",
             ("@l", d.LigneId), ("@v", d.VehiculeId), ("@ch", d.ChauffeurId), ("@dh", d.DateHeure), ("@s", (int)StatutDepart.Ouvert));
@@ -107,6 +110,21 @@ public class DepotDeparts : IRepository<Depart>
         if (Compter(c, "SELECT COUNT(*) FROM Lignes WHERE Id = @id", ("@id", d.LigneId)) == 0) return "Cette ligne n'existe pas.";
         if (Compter(c, "SELECT COUNT(*) FROM Vehicules WHERE Id = @id", ("@id", d.VehiculeId)) == 0) return "Ce car n'existe pas.";
         if (Compter(c, "SELECT COUNT(*) FROM Chauffeurs WHERE Id = @id", ("@id", d.ChauffeurId)) == 0) return "Ce chauffeur n'existe pas.";
+        return null;
+    }
+
+    // Un car (ou un chauffeur) ne peut pas avoir un autre départ à moins de 2 h avant ou après.
+    // « Id <> @id » : en modification, le départ ne doit pas être en conflit avec lui-même.
+    private static string? VerifierConflits(MySqlConnection c, Depart d)
+    {
+        DateTime debut = d.DateHeure.AddHours(-FenetreHeures);
+        DateTime fin = d.DateHeure.AddHours(FenetreHeures);
+        if (Compter(c, "SELECT COUNT(*) FROM Departs WHERE VehiculeId = @x AND Id <> @id AND DateHeure > @debut AND DateHeure < @fin",
+                ("@x", d.VehiculeId), ("@id", d.Id), ("@debut", debut), ("@fin", fin)) > 0)
+            return "Ce car a déjà un départ à moins de 2 h de cet horaire.";
+        if (Compter(c, "SELECT COUNT(*) FROM Departs WHERE ChauffeurId = @x AND Id <> @id AND DateHeure > @debut AND DateHeure < @fin",
+                ("@x", d.ChauffeurId), ("@id", d.Id), ("@debut", debut), ("@fin", fin)) > 0)
+            return "Ce chauffeur a déjà un départ à moins de 2 h de cet horaire.";
         return null;
     }
 
