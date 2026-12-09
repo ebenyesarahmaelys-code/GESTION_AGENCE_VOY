@@ -24,6 +24,9 @@ public static class Session
     public static DepotReservations Reservations { get; private set; } = null!;
     public static DepotCommunication Communication { get; private set; } = null!;
     public static DepotStatistiques Statistiques { get; private set; } = null!;
+    public static DepotColis Colis { get; private set; } = null!;
+    public static DepotSuivi Suivi { get; private set; } = null!;
+    public static DepotAttente Attente { get; private set; } = null!;
 
     /// <summary>Prévient tous les écrans quand la base a changé (voir Surveillance).</summary>
     public static Surveillance Surveillance { get; private set; } = null!;
@@ -54,7 +57,11 @@ public static class Session
         Reservations = new DepotReservations(db);
         Communication = new DepotCommunication(db);
         Statistiques = new DepotStatistiques(db);
+        Colis = new DepotColis(db);
+        Suivi = new DepotSuivi(db);
+        Attente = new DepotAttente(db);
         Surveillance = new Surveillance(db);
+        Taches.Demarrer();
     }
 
     /// <summary>Ouvre la session. Le rôle DOIT faire partie des rôles donnés par l'administrateur.</summary>
