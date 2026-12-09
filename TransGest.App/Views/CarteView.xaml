@@ -1,0 +1,104 @@
+<UserControl x:Class="TransGest.App.Views.CarteView"
+             xmlns="http://schemas.microsoft.com/winfx/2006/xaml/presentation"
+             xmlns:x="http://schemas.microsoft.com/winfx/2006/xaml">
+
+    <!-- Carte des cars (positions simulées d'après les horaires). Molette = zoom, glisser = déplacer, clic = détail. -->
+    <Grid>
+        <Grid.ColumnDefinitions>
+            <ColumnDefinition Width="*" />
+            <ColumnDefinition Width="350" />
+        </Grid.ColumnDefinitions>
+
+        <Border x:Name="Cadre" Style="{StaticResource Carte}" Padding="0" ClipToBounds="True" Margin="0,0,16,0" Background="#EAF1F8"
+                MouseWheel="OnMolette" MouseLeftButtonDown="OnAppui" MouseMove="OnDeplacement" MouseLeftButtonUp="OnRelache" Cursor="SizeAll">
+            <Grid>
+                <Viewbox Stretch="Uniform">
+                    <Canvas Width="1000" Height="786" ClipToBounds="True">
+                        <Canvas x:Name="Monde" Width="1000" Height="786">
+                            <Canvas.RenderTransform>
+                                <TransformGroup>
+                                    <ScaleTransform x:Name="Zoom" />
+                                    <TranslateTransform x:Name="Decalage" />
+                                </TransformGroup>
+                            </Canvas.RenderTransform>
+                            <Canvas x:Name="Fond" />
+                            <Canvas x:Name="Cars" />
+                        </Canvas>
+                    </Canvas>
+                </Viewbox>
+                <!-- petits boutons de zoom -->
+                <StackPanel HorizontalAlignment="Left" VerticalAlignment="Top" Margin="12">
+                    <Button Content="+" Style="{StaticResource BoutonContour}" Width="38" Height="34" Background="{StaticResource Panneau}" Click="OnPlus" Margin="0,0,0,6" />
+                    <Button Content="−" Style="{StaticResource BoutonContour}" Width="38" Height="34" Background="{StaticResource Panneau}" Click="OnMoins" Margin="0,0,0,6" />
+                    <Button Content="Recentrer" Style="{StaticResource BoutonContour}" Height="34" FontSize="11" Background="{StaticResource Panneau}" Click="OnRecentrer" />
+                </StackPanel>
+            </Grid>
+        </Border>
+
+        <Border Grid.Column="1" Style="{StaticResource Carte}" Padding="18">
+            <DockPanel>
+                <StackPanel DockPanel.Dock="Top">
+                    <TextBlock x:Name="Titre" Text="CARTE DES CARS" Style="{StaticResource Etiquette}" Foreground="{StaticResource Ambre}" />
+                    <TextBlock x:Name="Horloge" FontFamily="{StaticResource Mono}" FontSize="24" FontWeight="Bold" Foreground="{StaticResource Texte}" />
+                    <TextBlock x:Name="Resume" Foreground="{StaticResource Texte2}" TextWrapping="Wrap" Margin="0,4,0,12" />
+                    <UniformGrid Columns="2" Margin="0,0,0,10">
+                        <RadioButton x:Name="TempsReel" Style="{StaticResource Pastille}" GroupName="ModeCarte" Content="Temps réel" IsChecked="True" Checked="OnModeChange" />
+                        <RadioButton x:Name="Demonstration" Style="{StaticResource Pastille}" GroupName="ModeCarte" Content="Démonstration" Checked="OnModeChange"
+                                     ToolTip="Les voyages du jour roulent en boucle (un trajet en 90 secondes) pour la présentation" />
+                    </UniformGrid>
+                    <WrapPanel Margin="0,0,0,8">
+                        <Ellipse Width="11" Height="11" Fill="{StaticResource Ambre}" VerticalAlignment="Center" />
+                        <TextBlock Text="Standard" Foreground="{StaticResource Discret}" FontSize="12" Margin="5,0,12,0" />
+                        <Ellipse Width="11" Height="11" Fill="{StaticResource Or}" Stroke="White" StrokeThickness="1" VerticalAlignment="Center" />
+                        <TextBlock Text="VIP" Foreground="{StaticResource Discret}" FontSize="12" Margin="5,0,12,0" />
+                        <Ellipse x:Name="LegendeClient" Width="11" Height="11" Fill="{StaticResource Cyan}" VerticalAlignment="Center" />
+                        <TextBlock x:Name="LegendeClientTexte" Text="Votre car" Foreground="{StaticResource Discret}" FontSize="12" Margin="5,0,0,0" />
+                    </WrapPanel>
+                    <TextBlock Text="Cliquez sur un car ou une ville pour voir le détail. Molette : zoom · glisser : déplacer." Foreground="{StaticResource Discret}"
+                               FontSize="12" TextWrapping="Wrap" Margin="0,0,0,12" />
+
+                    <!-- La fiche de ce qui est sélectionné (car ou ville) -->
+                    <Border x:Name="Fiche" Background="{StaticResource AmbreFonce}" BorderBrush="{StaticResource Ambre}" BorderThickness="1" CornerRadius="12"
+                            Padding="14,12" Margin="0,0,0,12" Visibility="Collapsed">
+                        <StackPanel>
+                            <DockPanel>
+                                <Button Content="✕" Style="{StaticResource BoutonContour}" Width="30" Height="28" DockPanel.Dock="Right" Click="OnFermerFiche" />
+                                <TextBlock x:Name="FicheTitre" FontSize="17" FontWeight="Bold" Foreground="{StaticResource Texte}" TextWrapping="Wrap" VerticalAlignment="Center" />
+                            </DockPanel>
+                            <TextBlock x:Name="FicheTexte" Foreground="{StaticResource Texte2}" TextWrapping="Wrap" LineHeight="21" Margin="0,6,0,0" />
+                        </StackPanel>
+                    </Border>
+                </StackPanel>
+                <ScrollViewer VerticalScrollBarVisibility="Auto">
+                    <ItemsControl x:Name="Liste">
+                        <ItemsControl.ItemTemplate>
+                            <DataTemplate>
+                                <Button Tag="{Binding DepartId}" Click="OnCarDansListe" Cursor="Hand" Margin="0,0,0,8">
+                                    <Button.Template>
+                                        <ControlTemplate TargetType="Button">
+                                            <Border x:Name="Case" Background="{StaticResource Panneau2}" BorderBrush="{StaticResource Bordure}" BorderThickness="1" CornerRadius="10" Padding="12,9">
+                                                <ContentPresenter />
+                                            </Border>
+                                            <ControlTemplate.Triggers>
+                                                <Trigger Property="IsMouseOver" Value="True"><Setter TargetName="Case" Property="BorderBrush" Value="{StaticResource Ambre}" /></Trigger>
+                                            </ControlTemplate.Triggers>
+                                        </ControlTemplate>
+                                    </Button.Template>
+                                    <StackPanel>
+                                        <DockPanel>
+                                            <TextBlock Text="{Binding Etat}" FontSize="10" FontWeight="Bold" Foreground="{Binding Couleur}" DockPanel.Dock="Right" VerticalAlignment="Center" />
+                                            <TextBlock Text="{Binding Titre}" FontWeight="SemiBold" Foreground="{StaticResource Texte}" />
+                                        </DockPanel>
+                                        <TextBlock Text="{Binding Detail}" FontSize="12" Foreground="{StaticResource Discret}" TextWrapping="Wrap" />
+                                        <ProgressBar Value="{Binding Pourcentage, Mode=OneWay}" Maximum="100" Height="4" Margin="0,7,0,0"
+                                                     Background="{StaticResource Bordure}" Foreground="{Binding Couleur}" BorderThickness="0" />
+                                    </StackPanel>
+                                </Button>
+                            </DataTemplate>
+                        </ItemsControl.ItemTemplate>
+                    </ItemsControl>
+                </ScrollViewer>
+            </DockPanel>
+        </Border>
+    </Grid>
+</UserControl>
