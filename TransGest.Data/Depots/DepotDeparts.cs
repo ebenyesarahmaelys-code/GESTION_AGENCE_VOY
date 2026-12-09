@@ -65,6 +65,20 @@ public class DepotDeparts : IRepository<Depart>
     // >>> FONCTIONNALITE : SUPPRIMER (Delete)
     public string? Supprimer(int id) => "Supprimer : pas encore fait (Louis).";
 
+    // >>> FONCTIONNALITE : AFFICHER LES DEPARTS DU JOUR (Read)
+    public List<Depart> DuJour(DateTime jour)
+    {
+        DateTime debut = jour.Date;          // aujourd'hui à 00:00
+        DateTime fin = debut.AddDays(1);     // demain à 00:00
+        using var c = _db.Ouvrir();
+        using var cmd = Commande(c, SelectDepart + " WHERE d.DateHeure >= @debut AND d.DateHeure < @fin ORDER BY d.DateHeure",
+            ("@debut", debut), ("@fin", fin));
+        using var r = cmd.ExecuteReader();
+        var liste = new List<Depart>();
+        while (r.Read()) liste.Add(Lire(r));
+        return liste;
+    }
+
     // ------------------------------------------------------------------
     private static string? Verifier(Depart d)
     {
