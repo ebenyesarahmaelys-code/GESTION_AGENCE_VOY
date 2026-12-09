@@ -65,7 +65,20 @@ public class DepotClients : IRepository<Client>
     }
 
     // >>> FONCTIONNALITE : MODIFIER (Update)
-    public string? Modifier(Client entite) => "Modifier : pas encore fait.";
+    public string? Modifier(Client cl)
+    {
+        string? erreur = Verifier(cl);
+        if (erreur != null) return erreur;
+        using var c = _db.Ouvrir();
+        string cni = (cl.NumeroCni ?? "").Trim();
+        if (cni != "" && Compter(c, "SELECT COUNT(*) FROM Clients WHERE NumeroCni = @cni AND Id <> @id", ("@cni", cni), ("@id", cl.Id)) > 0)
+            return $"Le numéro de CNI {cni} est déjà utilisé.";
+        int n = Executer(c, "UPDATE Clients SET Nom = @n, Telephone = @t, NumeroCni = @cni WHERE Id = @id",
+            ("@n", cl.Nom.Trim()), ("@t", VideEnNull(cl.Telephone)), ("@cni", VideEnNull(cl.NumeroCni)), ("@id", cl.Id));
+        if (n == 0) return "Client introuvable.";
+        _db.Journaliser(c, $"Client modifié : {cl.Nom}");
+        return null;
+    }
 
     // >>> FONCTIONNALITE : SUPPRIMER (Delete)
     public string? Supprimer(int id) => "Supprimer : pas encore fait.";
