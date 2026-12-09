@@ -12,8 +12,8 @@ public record Promotion(int Id, string Code, string Libelle, int Pourcent, int? 
 {
     public bool EnCours(DateTime maintenant) => Active && maintenant >= Debut && maintenant < Fin;
 
-    /// <summary>« -15 % · code NOEL15 · Yaoundé → Douala · VIP · jusqu'au 31/12 ».</summary>
-    public string Resume => $"-{Pourcent} % · code {Code} · {(Ligne == "" ? "toutes les lignes" : Ligne)}" +
+    /// <summary>« -15 % · Yaoundé → Douala · VIP · jusqu'au 31/12 » (plus de code à taper : la promo s'applique toute seule).</summary>
+    public string Resume => $"-{Pourcent} % · {(Ligne == "" ? "toutes les lignes" : Ligne)}" +
                             (Classe == null ? "" : Classe == Core.Models.Classe.Vip ? " · VIP" : " · Standard") + $" · jusqu'au {Fin.AddSeconds(-1):dd/MM}";
 }
 
@@ -49,13 +49,13 @@ public class DepotCommunication
         Notifier(c, null, cible, titre, message, type);
     }
 
-    /// <summary>Les 50 dernières notifications d'un employé (selon son rôle et son agence).</summary>
-    public List<Notification> PourEmploye(Utilisateur u, Role role) =>
-        Lire($"U{u.Id}", "Employes", $"Role:{(int)role}", $"Agence:{u.AgenceId}", $"Utilisateur:{u.Id}");
+    /// <summary>Les dernières notifications d'un employé (selon son rôle et son agence) : 50 pour la cloche, plus pour l'historique.</summary>
+    public List<Notification> PourEmploye(Utilisateur u, Role role, int limite = 50) =>
+        Lire($"U{u.Id}", limite, "Employes", $"Role:{(int)role}", $"Agence:{u.AgenceId}", $"Utilisateur:{u.Id}");
 
-    public List<Notification> PourClient(int clientId) => Lire($"C{clientId}", "Clients", $"Client:{clientId}");
+    public List<Notification> PourClient(int clientId, int limite = 50) => Lire($"C{clientId}", limite, "Clients", $"Client:{clientId}");
 
-    private List<Notification> Lire(string lecteur, params string[] cibles)
+    private List<Notification> Lire(string lecteur, int limite, params string[] cibles)
     {
         using var c = _db.Ouvrir();
         var parametres = cibles.Select((x, i) => ($"$c{i}", (object?)x)).Append(("$l", lecteur)).ToArray();
@@ -63,7 +63,7 @@ public class DepotCommunication
             SELECT n.Id, n.Titre, n.Message, n.Type, n.Date,
                    EXISTS (SELECT 1 FROM NotificationsLues l WHERE l.NotificationId = n.Id AND l.Lecteur = $l)
             FROM Notifications n WHERE n.Cible IN ({string.Join(", ", cibles.Select((_, i) => $"$c{i}"))})
-            ORDER BY n.Id DESC LIMIT 50
+            ORDER BY n.Id DESC LIMIT {Math.Clamp(limite, 1, 5000)}
             """, null, parametres);
         var liste = new List<Notification>();
         using var r = cmd.ExecuteReader();
@@ -82,12 +82,25 @@ public class DepotCommunication
     // Codes promo
     // ==================================================================
 
+    /// <summary>
+    /// Crée une promotion. Plus de code promo à donner aux clients : elle s'applique TOUTE SEULE au paiement
+    /// (en ligne et au guichet) sur la bonne ligne et la bonne classe. Le code n'est plus qu'une référence interne.
+    /// </summary>
+    public string? CreerPromotion(string libelle, int pourcent, int? ligneId, Classe? classe, DateTime debut, DateTime fin, int adminId) =>
+        CreerPromotion("", libelle, pourcent, ligneId, classe, debut, fin, adminId);
+
     public string? CreerPromotion(string code, string libelle, int pourcent, int? ligneId, Classe? classe, DateTime debut, DateTime fin, int adminId)
     {
         code = code.Trim().ToUpperInvariant(); libelle = libelle.Trim();
-        if (!Regex.IsMatch(code, "^[A-Z0-9]{4,12}$")) return "Le code fait 4 à 12 lettres ou chiffres, sans espace (ex. NOEL15).";
+        if (code == "")
+        {
+            using var c0 = _db.Ouvrir();
+            code = "PROMO" + (Scalaire(c0, "SELECT IFNULL(MAX(Id), 0) + 1 FROM Promotions") );
+            while (Scalaire(c0, "SELECT COUNT(*) FROM Promotions WHERE Code = $c", null, ("$c", code)) > 0) code += "X";
+        }
+        if (!Regex.IsMatch(code, "^[A-Z0-9]{4,14}$")) return "La référence fait 4 à 14 lettres ou chiffres, sans espace.";
         if (libelle == "") return "Donnez un nom à la promotion (ex. Fêtes de fin d'année).";
-        if (pourcent < 1 || pourcent > 50) return "La réduction va de 1 à 50 %.";
+        if (pourcent < 1 || pourcent > 90) return "La réduction va de 1 à 90 %.";
         if (fin <= debut) return "La date de fin doit être après la date de début.";
 
         using var c = _db.Ouvrir();

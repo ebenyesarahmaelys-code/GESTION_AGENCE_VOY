@@ -134,15 +134,16 @@ public class ServiceVente
                 clientId = DernierId(c, tx);
             }
 
-            // 3. Calcul du montant : billets (- promotion - fidélité) + frais de bagages
-            int remiseFidelite = Tarifs.RemiseFidelite(DepotClients.Points(c, tx, clientId));   // points AVANT cet achat
-            int pourcent = Tarifs.PourcentRemise(promo?.Pourcent ?? 0, remiseFidelite);
+            // 3. Calcul du montant : billets (- promotion, puis - fidélité sur le billet du client) + frais de bagages.
+            //    La fidélité se calcule avec les points AVANT cet achat : -50 % au palier 1, gratuit au palier 2.
+            int remiseFidelite = Tarifs.RemiseFidelite(DepotClients.Points(c, tx, clientId, regles), regles);
             int prixNormal = Tarifs.PrixBillet(depart.Ligne!, depart.Classe);
-            int remiseParBillet = prixNormal - Tarifs.PrixRemise(prixNormal, pourcent);
-            string? libelleRemise = string.Join("+", new[] { promo?.Code, remiseFidelite > 0 ? $"FIDELITE{remiseFidelite}" : null }.Where(x => x != null));
+            int prix = Tarifs.PrixRemise(prixNormal, promo?.Pourcent ?? 0);                     // prix de chaque billet après la promo
+            int prixClient = Tarifs.PrixAvecRemises(prixNormal, promo?.Pourcent ?? 0, remiseFidelite);   // le 1er billet = celui du client
+            int remiseTotale = (prixNormal - prix) * demande.Passagers.Count + (prix - prixClient);
+            string? libelleRemise = string.Join("+", new[] { promo?.Code, remiseFidelite == 100 ? "FIDELITE-GRATUIT" : remiseFidelite > 0 ? $"FIDELITE{remiseFidelite}" : null }.Where(x => x != null));
             if (libelleRemise == "") libelleRemise = null;
-            int prix = prixNormal - remiseParBillet;
-            int total = demande.Passagers.Sum(p => prix + p.Bagages.Sum(kg => Tarifs.FraisBagage(kg, regles)));
+            int total = demande.Passagers.Select((p, i) => (i == 0 ? prixClient : prix) + p.Bagages.Sum(kg => Tarifs.FraisBagage(kg, regles))).Sum();
 
             // En ligne : un code à présenter au guichet, la réservation sera confirmée là-bas.
             // Au guichet : le caissier a vu le client, elle est confirmée tout de suite.
@@ -154,7 +155,7 @@ public class ServiceVente
                 Code = enLigne ? NouveauCode(c, tx) : "", ConfirmeeLe = enLigne ? null : maintenant
             };
             Executer(c, "INSERT INTO Reservations (ClientId, DepartId, Date, Statut, Montant, Canal, VendeurId, Code, ConfirmeeLe, ConfirmeePar, CodePromo, Remise) VALUES ($c, $d, $dt, $s, $m, $ca, $v, $code, $conf, $confPar, $promo, $remise)", tx,
-                ("$promo", libelleRemise), ("$remise", remiseParBillet * demande.Passagers.Count),
+                ("$promo", libelleRemise), ("$remise", remiseTotale),
                 ("$c", clientId), ("$d", depart.Id), ("$dt", Texte(maintenant)), ("$s", (int)reservation.Statut),
                 ("$m", total), ("$ca", demande.Canal), ("$v", demande.VendeurId), ("$code", enLigne ? reservation.Code : null),
                 ("$conf", enLigne ? null : Texte(maintenant)), ("$confPar", enLigne ? null : demande.VendeurId));
@@ -166,28 +167,30 @@ public class ServiceVente
             string codeAgence = depart.Ligne!.CodeOrigine;
             int numeroDuJour = (int)Scalaire(c, "SELECT COUNT(*) FROM Billets b JOIN Departs d ON d.Id = b.DepartId WHERE d.AgenceId = $a AND substr(d.DateHeure, 1, 10) = $j",
                 tx, ("$a", depart.AgenceId), ("$j", depart.DateHeure.ToString("yyyy-MM-dd")));
-            foreach (var p in demande.Passagers)
+            for (int i = 0; i < demande.Passagers.Count; i++)
             {
+                var p = demande.Passagers[i];
+                int prixBillet = i == 0 ? prixClient : prix;
                 numeroDuJour++;
                 var billet = new Billet
                 {
                     Numero = Codes.NumeroBillet(depart.DateHeure, codeAgence, numeroDuJour),
                     ReservationId = reservation.Id, DepartId = depart.Id, Siege = p.Siege,
                     NomPassager = p.Nom.Trim(), Telephone = p.Telephone.Trim(), Cni = p.Cni.Trim(),
-                    Classe = depart.Classe, Prix = prix, Statut = StatutBillet.Valide
+                    Classe = depart.Classe, Prix = prixBillet, Statut = StatutBillet.Valide
                 };
                 Executer(c, "INSERT INTO Billets (Numero, ReservationId, DepartId, Siege, NomPassager, Telephone, Cni, Classe, Prix, Statut) VALUES ($nu, $r, $d, $s, $n, $t, $c, $cl, $p, $st)", tx,
                     ("$nu", billet.Numero), ("$r", reservation.Id), ("$d", depart.Id), ("$s", p.Siege), ("$n", billet.NomPassager),
-                    ("$t", billet.Telephone), ("$c", billet.Cni), ("$cl", (int)billet.Classe), ("$p", prix), ("$st", (int)billet.Statut));
+                    ("$t", billet.Telephone), ("$c", billet.Cni), ("$cl", (int)billet.Classe), ("$p", prixBillet), ("$st", (int)billet.Statut));
                 billet.Id = DernierId(c, tx);
                 billets.Add(billet);
 
-                for (int i = 0; i < p.Bagages.Count; i++)
+                for (int k = 0; k < p.Bagages.Count; k++)
                 {
                     var bagage = new Bagage
                     {
-                        BilletId = billet.Id, Poids = p.Bagages[i], Frais = Tarifs.FraisBagage(p.Bagages[i], regles),
-                        Code = Codes.CodeBagage(depart.Ligne.CodeOrigine, depart.Ligne.CodeDestination, depart.DateHeure, p.Siege, i + 1)
+                        BilletId = billet.Id, Poids = p.Bagages[k], Frais = Tarifs.FraisBagage(p.Bagages[k], regles),
+                        Code = Codes.CodeBagage(depart.Ligne.CodeOrigine, depart.Ligne.CodeDestination, depart.DateHeure, p.Siege, k + 1)
                     };
                     Executer(c, "INSERT INTO Bagages (BilletId, Code, Poids, Frais) VALUES ($b, $c, $p, $f)", tx,
                         ("$b", billet.Id), ("$c", bagage.Code), ("$p", bagage.Poids), ("$f", bagage.Frais));
@@ -204,6 +207,9 @@ public class ServiceVente
                 DepotAudit.Ajouter(c, tx, vendeur,
                     $"Vente {string.Join(", ", billets.Select(b => b.Numero))} · sièges {string.Join(", ", billets.Select(b => b.Siege))}",
                     $"{depart.Ligne} {depart.DateHeure:HH:mm} · {Tarifs.Fcfa(total)} · {ModePaiement.Pour(demande.Moyen).Libelle}", maintenant);
+
+            // Liste d'attente : si ce client attendait une place sur ce voyage, il est servi
+            DepotAttente.MarquerServie(c, tx, clientId, depart.Id);
 
             tx.Commit();
             return new VenteResultat(true, "", reservation, billets, bagages);

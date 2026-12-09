@@ -56,10 +56,10 @@ public class PassagerItem : ViewModelBase
     public string Titre => $"SIÈGE {Siege:00}";
 
     private string _nom = "", _telephone = "", _cni = "", _bagage = "";
-    public string Nom { get => _nom; set => Changer(ref _nom, value); }
-    /// <summary>Le téléphone retrouve le client : ses points fidélité peuvent changer le prix (recalcul).</summary>
+    /// <summary>Le nom, le téléphone ou la CNI retrouvent le client : ses points fidélité peuvent changer le prix (recalcul).</summary>
+    public string Nom { get => _nom; set { if (Changer(ref _nom, value)) _changement(); } }
     public string Telephone { get => _telephone; set { if (Changer(ref _telephone, value)) _changement(); } }
-    public string Cni { get => _cni; set => Changer(ref _cni, value); }
+    public string Cni { get => _cni; set { if (Changer(ref _cni, value)) _changement(); } }
     /// <summary>Poids du bagage en kg (vide = pas de bagage). Recalcule le total à chaque frappe.</summary>
     public string Bagage { get => _bagage; set { if (Changer(ref _bagage, value)) _changement(); } }
 
@@ -194,58 +194,52 @@ public class GuichetViewModel : ViewModelBase
     }
 
     // Le récapitulatif (recalculé à chaque changement)
+    /// <summary>Prix d'un billet après la promotion en cours (la fidélité ne s'applique qu'au billet du client, voir plus bas).</summary>
     public int PrixUnitaire
     {
         get
         {
             if (DepartChoisi == null) return 0;
             int prix = Tarifs.PrixBillet(DepartChoisi.Depart.Ligne!, DepartChoisi.Depart.Classe);
-            return Tarifs.PrixRemise(prix, Tarifs.PourcentRemise(_promo?.Pourcent ?? 0, _remiseFidelite));
+            return Tarifs.PrixRemise(prix, _promo?.Pourcent ?? 0);
         }
     }
 
-    // Code promo donné par le client (créé par l'admin) : vérifié en direct pour le voyage choisi
-    private Promotion? _promo;
-    private string _codePromo = "", _messagePromo = "";
-    public string CodePromo { get => _codePromo; set { if (Changer(ref _codePromo, value)) VerifierPromo(); } }
-    public string MessagePromo { get => _messagePromo; private set => Changer(ref _messagePromo, value); }
     /// <summary>
-    /// >>> FONCTIONNALITE : PROMOTION AUTOMATIQUE — sans code, la meilleure promotion en cours pour ce voyage s'applique toute seule.
-    /// Un code donné par le client reste possible (il est vérifié : ligne, classe, dates).
+    /// >>> FONCTIONNALITE : PROMOTION AUTOMATIQUE — plus de code promo : la meilleure promotion en cours
+    /// pour ce voyage (bonne ligne, bonne classe, bonnes dates) s'applique toute seule.
     /// </summary>
+    private Promotion? _promo;
+    private string _messagePromo = "";
+    public string MessagePromo { get => _messagePromo; private set => Changer(ref _messagePromo, value); }
     private void VerifierPromo()
     {
-        _promo = null;
-        MessagePromo = "";
-        if (DepartChoisi != null)
-        {
-            string code = CodePromo.Trim();
-            if (code == "")
-            {
-                _promo = Session.Communication.PromoAuto(DepartChoisi.Depart, DateTime.Now);
-                if (_promo != null) MessagePromo = $"Promotion « {_promo.Libelle} » appliquée automatiquement : -{_promo.Pourcent} % sur chaque billet.";
-            }
-            else if (code.Length >= 4)
-            {
-                var (promo, erreur) = Session.Communication.Verifier(code, DepartChoisi.Depart, DateTime.Now);
-                _promo = promo;
-                MessagePromo = promo != null ? $"Code accepté : -{promo.Pourcent} % sur chaque billet ({promo.Libelle})" : erreur ?? "";
-            }
-        }
+        _promo = DepartChoisi == null ? null : Session.Communication.PromoAuto(DepartChoisi.Depart, DateTime.Now);
+        MessagePromo = _promo == null ? "" : $"Promotion « {_promo.Libelle} » appliquée automatiquement : -{_promo.Pourcent} % sur chaque billet.";
         RecalculerTotal();
     }
 
-    // >>> FONCTIONNALITE : FIDÉLITÉ — le client est reconnu par le téléphone du 1er passager ; sa réduction s'applique toute seule
-    private int _pointsClient, _remiseFidelite;
+    // >>> FONCTIONNALITE : FIDÉLITÉ — la caisse reconnaît le client (téléphone, CNI ou nom du 1er passager) :
+    // pas besoin qu'il le signale, sa réduction (-50 % ou voyage gratuit) s'affiche et s'applique toute seule.
+    private ClientReconnu? _reconnu;
     private void CalculerFidelite()
     {
-        _pointsClient = Session.Clients.PointsParTelephone(Passagers.FirstOrDefault()?.Telephone ?? "");
-        _remiseFidelite = Tarifs.RemiseFidelite(_pointsClient);
+        var p = Passagers.FirstOrDefault();
+        _reconnu = p == null ? null : Session.Clients.Reconnaitre(p.Telephone, p.Cni, p.Nom);
     }
-    public string MessageFidelite => _remiseFidelite == 0 ? ""
-        : $"Client fidèle (niveau {Tarifs.Niveau(_pointsClient)}, {_pointsClient} points) : -{_remiseFidelite} % en plus.";
+    public bool EstReconnu => _reconnu != null;
+    public string TitreReconnu => _reconnu == null ? "" : $"Client reconnu : {_reconnu.Nom} · {_reconnu.Points} points";
+    public string MessageFidelite => _reconnu == null ? ""
+        : _reconnu.Remise == 100 ? "Ce voyage est GRATUIT (palier fidélité). À dire au client."
+        : _reconnu.Remise > 0 ? $"Ce voyage est à -{_reconnu.Remise} % (palier fidélité). À dire au client."
+        : Tarifs.MessageFidelite(_reconnu.Points, _regles);
+    /// <summary>La réduction fidélité, sur le billet du client seulement (le 1er passager).</summary>
+    public int RemiseFidelite => _reconnu == null || Passagers.Count == 0 ? 0 : PrixUnitaire - Tarifs.PrixRemise(PrixUnitaire, _reconnu.Remise);
+    public bool ARemiseFidelite => RemiseFidelite > 0;
+    public string LigneFidelite => _reconnu == null ? "" : _reconnu.Remise == 100 ? "Fidélité · voyage gratuit" : $"Fidélité · -{_reconnu.Remise} %";
+    public string MontantFidelite => "-" + Tarifs.Fcfa(RemiseFidelite);
     public int TotalBagages => Passagers.Sum(p => p.PoidsBagage is double kg ? Tarifs.FraisBagage(kg, _regles) : 0);
-    public int Total => PrixUnitaire * Passagers.Count + TotalBagages;
+    public int Total => PrixUnitaire * Passagers.Count - RemiseFidelite + TotalBagages;
     public string LigneBillets => $"{Passagers.Count} billet(s) {(EstVip ? "VIP" : "Standard")} × {Tarifs.Fcfa(PrixUnitaire)}";
     public string MontantBillets => Tarifs.Fcfa(PrixUnitaire * Passagers.Count);
     public string LigneBagages => $"Bagages au-delà de {_regles.FranchiseBagageKg} kg";
@@ -256,7 +250,9 @@ public class GuichetViewModel : ViewModelBase
     private void RecalculerTotal()
     {
         CalculerFidelite();
-        foreach (var n in new[] { nameof(MessageFidelite), nameof(PrixUnitaire), nameof(TotalBagages), nameof(Total), nameof(LigneBillets), nameof(MontantBillets),
+        foreach (var n in new[] { nameof(MessageFidelite), nameof(EstReconnu), nameof(TitreReconnu), nameof(RemiseFidelite), nameof(ARemiseFidelite),
+                                  nameof(LigneFidelite), nameof(MontantFidelite),
+                                  nameof(PrixUnitaire), nameof(TotalBagages), nameof(Total), nameof(LigneBillets), nameof(MontantBillets),
                                   nameof(MontantBagages), nameof(MontantTotal), nameof(AucunSiege), nameof(EstVip) })
             OnPropertyChanged(n);
     }
@@ -417,7 +413,7 @@ public class GuichetViewModel : ViewModelBase
         }
         var demande = new VenteDemande(depart.Id, Moi, _moyen, "Guichet",
             Passagers.Select(p => new PassagerDemande(p.Siege, p.Nom, p.Telephone, p.Cni,
-                p.PoidsBagage is double kg ? new[] { kg } : Array.Empty<double>())).ToList(), CodePromo: _promo?.Code);
+                p.PoidsBagage is double kg ? new[] { kg } : Array.Empty<double>())).ToList(), ClientId: _reconnu?.Id);
 
         var resultat = Session.Vente.Vendre(demande, DateTime.Now);
         if (!resultat.Ok)
@@ -449,7 +445,6 @@ public class GuichetViewModel : ViewModelBase
         Passagers.Clear();
         _finVerrou = null;
         CompteARebours = "";
-        CodePromo = "";
         ChargerDeparts();
         MettreAJourSieges();
         RecalculerTotal();

@@ -203,6 +203,55 @@ public static class BilletPdf
         });
     }
 
+    /// <summary>
+    /// >>> FONCTIONNALITE : COLIS — l'étiquette (10 × 15 cm) collée sur le colis, avec son code et son QR code,
+    /// et en bas le reçu que l'expéditeur garde.
+    /// </summary>
+    public static string EtiquetteColis(Colis k)
+    {
+        QuestPDF.Settings.CheckIfAllTextGlyphsAreAvailable = false;
+        Directory.CreateDirectory(Dossier);
+        string fichier = Path.Combine(Dossier, $"{k.Code}.pdf");
+        Document.Create(doc => doc.Page(page =>
+        {
+            page.Size(new PageSize(283, 425));
+            page.Margin(0);
+            page.PageColor("#FFFFFF");
+            page.DefaultTextStyle(s => s.FontSize(9).FontColor("#111111"));
+            page.Content().ScaleToFit().Row(row =>
+            {
+                row.ConstantItem(14).Background("#1D4ED8");
+                row.RelativeItem().Padding(16).Column(col =>
+                {
+                    col.Item().Text("COLIS · TRANSGEST").FontSize(8).Bold().FontColor("#666666").LetterSpacing(0.1f);
+                    col.Item().PaddingTop(6).Text(k.Destination).FontSize(26).Bold();
+                    col.Item().Text($"{k.Trajet} · départ {k.DateDepart:dd/MM HH:mm}").FontColor("#666666");
+                    col.Item().PaddingTop(10).Row(r =>
+                    {
+                        r.RelativeItem().Column(c =>
+                        {
+                            c.Item().Text(k.Code).FontFamily(Fonts.CourierNew).FontSize(18).Bold();
+                            c.Item().PaddingTop(6).Text("Pour : " + k.DestinataireNom).Bold();
+                            c.Item().Text(k.DestinataireTelephone);
+                            c.Item().PaddingTop(4).Text("De : " + k.ExpediteurNom);
+                            c.Item().Text($"{k.Contenu} · {k.Poids:0.#} kg" + (k.Fragile ? " · FRAGILE" : ""));
+                        });
+                        r.ConstantItem(90).Image(QrCode(k.Code));
+                    });
+                    col.Item().PaddingTop(16).Column(t =>
+                    {
+                        t.Item().Text("- - - - - - - - - - - - - - - - - - - - - - - - - - - - - -").FontSize(8).FontColor("#999999");
+                        t.Item().PaddingTop(6).Text("REÇU EXPÉDITEUR · à garder").FontSize(7).Bold().FontColor("#666666");
+                        t.Item().PaddingTop(2).Text(k.Code).FontFamily(Fonts.CourierNew).FontSize(10).Bold();
+                        t.Item().Text($"{k.ExpediteurNom} → {k.DestinataireNom} · {Tarifs.Fcfa(k.Prix)} · {Moyen(k.Moyen)}").FontSize(8);
+                        t.Item().Text("Retrait au guichet d'arrivée avec le code et la CNI du destinataire.").FontSize(7).FontColor("#666666");
+                    });
+                });
+            });
+        })).GeneratePdf(fichier);
+        return fichier;
+    }
+
     private static void Info(IContainer c, string titre, string valeur, string discret, string? couleur = null) =>
         c.Column(col =>
         {

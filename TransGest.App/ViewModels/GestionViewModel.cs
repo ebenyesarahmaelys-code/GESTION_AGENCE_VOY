@@ -69,7 +69,7 @@ public record LigneChoix(int? Id, string Nom) { public override string ToString(
 /// <summary>Une promotion dans la liste de l'admin.</summary>
 public record PromoItem(Promotion Promo, string Etat, bool PeutArreter)
 {
-    public string Titre => $"{Promo.Code} · {Promo.Libelle}";
+    public string Titre => Promo.Libelle;
     public string Detail => Promo.Resume + $" · du {Promo.Debut:dd/MM}";
 }
 
@@ -145,9 +145,10 @@ public class GestionViewModel : ViewModelBase
         AjouterVehiculeCommand = new Commande(AjouterVehicule);
         AjouterChauffeurCommand = new Commande(AjouterChauffeur);
         EnregistrerReglesCommand = new Commande(EnregistrerRegles);
+        EnregistrerFideliteCommand = new Commande(EnregistrerFidelite);
         ActualiserJournalCommand = new Commande(ChargerJournal);
         CreerPromoCommand = new Commande(CreerPromo);
-        ArreterPromoCommand = new Commande(p => { if (p is PromoItem i) { Session.Communication.DesactiverPromotion(i.Promo.Id, Moi); Resultat(null, $"Promotion {i.Promo.Code} arrêtée."); } });
+        ArreterPromoCommand = new Commande(p => { if (p is PromoItem i) { Session.Communication.DesactiverPromotion(i.Promo.Id, Moi); Resultat(null, $"Promotion « {i.Promo.Libelle} » arrêtée."); } });
         OuvrirRapportCommand = new Commande(p => { if (p is RapportItem r) OuvrirRapport(r); });
         EnvoyerQuestionCommand = new Commande(() => Demander(Question));
         SuggestionCommand = new Commande(p => { if (p is string q) Demander(q); });
@@ -243,7 +244,7 @@ public class GestionViewModel : ViewModelBase
     private LigneChoix? _lignePromo;
     public LigneChoix? LignePromo { get => _lignePromo; set => Changer(ref _lignePromo, value); }
     private string _promoCode = "", _promoLibelle = "", _promoPourcent = "10", _promoJours = "7";
-    public string PromoCode { get => _promoCode; set => Changer(ref _promoCode, value); }
+    public string PromoCode { get => _promoCode; set => Changer(ref _promoCode, value); }   // plus affiché : la référence est créée toute seule
     public string PromoLibelle { get => _promoLibelle; set => Changer(ref _promoLibelle, value); }
     public string PromoPourcent { get => _promoPourcent; set => Changer(ref _promoPourcent, value); }
     public string PromoJours { get => _promoJours; set => Changer(ref _promoJours, value); }
@@ -271,8 +272,8 @@ public class GestionViewModel : ViewModelBase
         if (!Entier(PromoPourcent, out int pourcent) || !Entier(PromoJours, out int jours) || jours < 1)
         { Resultat("Réduction et durée : des nombres entiers (ex. 15 % pendant 7 jours).", ""); return; }
         var debut = DateTime.Today;
-        if (Resultat(Session.Communication.CreerPromotion(PromoCode, PromoLibelle, pourcent, LignePromo?.Id, _promoClasse, debut, debut.AddDays(jours), Moi),
-                $"Promotion {PromoCode.Trim().ToUpperInvariant()} créée : les clients, les caissiers et les chefs d'agence sont prévenus."))
+        if (Resultat(Session.Communication.CreerPromotion(PromoLibelle, pourcent, LignePromo?.Id, _promoClasse, debut, debut.AddDays(jours), Moi),
+                $"Promotion « {PromoLibelle.Trim()} » créée : elle s'applique toute seule au paiement. Les clients, les caissiers et les chefs d'agence sont prévenus."))
         {
             PromoCode = ""; PromoLibelle = "";
         }
@@ -345,6 +346,8 @@ public class GestionViewModel : ViewModelBase
     public string NouveauLogin { get => _login; set => Changer(ref _login, value); }
     /// <summary>Mot de passe de départ, que l'administrateur communique à l'employé.</summary>
     public string NouveauMotDePasse { get => _motDePasse; set => Changer(ref _motDePasse, value); }
+    /// <summary>L'application gère UNE agence : les comptes employés y sont tous rattachés (celle de l'administrateur).</summary>
+    private Agence? AgenceUnique => Agences.FirstOrDefault(a => a.Id == Session.Utilisateur!.AgenceId) ?? Agences.FirstOrDefault();
     private Agence? _agenceCompte;
     public Agence? AgenceCompte { get => _agenceCompte; set => Changer(ref _agenceCompte, value); }
     private RoleChoix? _role;
@@ -381,8 +384,9 @@ public class GestionViewModel : ViewModelBase
     private void EnregistrerModification()
     {
         var c = CompteEdite!;
-        if (AgenceCompte == null || RoleChoisi == null) { Resultat("Choisissez l'agence et le rôle.", ""); return; }
-        string? erreur = Session.Admin.ModifierUtilisateur(c.Utilisateur.Id, NouveauNom, NouveauLogin, AgenceCompte.Id, Moi);
+        if (RoleChoisi == null) { Resultat("Choisissez le rôle.", ""); return; }
+        int agenceId = AgenceCompte?.Id ?? AgenceUnique?.Id ?? c.Utilisateur.AgenceId;
+        string? erreur = Session.Admin.ModifierUtilisateur(c.Utilisateur.Id, NouveauNom, NouveauLogin, agenceId, Moi);
         if (erreur == null && c.Role?.Role != RoleChoisi.Role) erreur = Session.Admin.ChangerRole(c.Utilisateur.Id, RoleChoisi.Role, Moi);
         // Nouveau mot de passe choisi par l'administrateur (vide = on garde l'ancien)
         bool nouveauMdp = erreur == null && NouveauMotDePasse != "";
@@ -407,10 +411,12 @@ public class GestionViewModel : ViewModelBase
     private void CreerCompte()
     {
         if (CompteEdite != null) { EnregistrerModification(); return; }
-        if (AgenceCompte == null || RoleChoisi == null) { Resultat("Choisissez l'agence et le rôle de l'employé.", ""); return; }
+        // Une seule agence : le compte est rattaché à l'agence de l'administrateur (plus de choix de poste)
+        var agence = AgenceUnique;
+        if (agence == null || RoleChoisi == null) { Resultat("Choisissez le rôle de l'employé.", ""); return; }
         string login = NouveauLogin.Trim().ToLowerInvariant();
-        if (Resultat(Session.Admin.CreerUtilisateur(NouveauNom, login, NouveauMotDePasse, AgenceCompte.Id, RoleChoisi.Role, Moi),
-                $"Compte créé : {login} ({RoleChoisi.Nom}, {AgenceCompte.Ville}). Donnez-lui son identifiant et son mot de passe."))
+        if (Resultat(Session.Admin.CreerUtilisateur(NouveauNom, login, NouveauMotDePasse, agence.Id, RoleChoisi.Role, Moi),
+                $"Compte créé : {login} ({RoleChoisi.Nom}). Donnez-lui son identifiant et son mot de passe."))
         {
             NouveauNom = ""; NouveauLogin = ""; NouveauMotDePasse = "";
         }
@@ -544,6 +550,42 @@ public class GestionViewModel : ViewModelBase
         DureeVerrou = p.DureeVerrouMinutes.ToString(); Franchise = p.FranchiseBagageKg.ToString();
         Excedent = p.FraisBagageExcedent.ToString(); Penalite = p.PenaliteReportPourcent.ToString();
         Remboursement = p.RemboursementPourcent.ToString();
+        ColisForfait = p.ColisForfait.ToString(); ColisPrixKg = p.ColisPrixKg.ToString();
+        FidPoints = p.FidelitePointsParVoyage.ToString(); FidPalier = p.FidelitePalierReduction.ToString();
+        FidPourcent = p.FidelitePourcentReduction.ToString(); FidGratuit = p.FidelitePalierGratuit.ToString();
+    }
+
+    // >>> Tarif des colis (dans les règles de vente) et programme fidélité (avec les promotions)
+    private string _colisForfait = "", _colisKg = "", _fidPoints = "", _fidPalier = "", _fidPourcent = "", _fidGratuit = "";
+    public string ColisForfait { get => _colisForfait; set => Changer(ref _colisForfait, value); }
+    public string ColisPrixKg { get => _colisKg; set => Changer(ref _colisKg, value); }
+    public string FidPoints { get => _fidPoints; set { if (Changer(ref _fidPoints, value)) OnPropertyChanged(nameof(ExempleFidelite)); } }
+    public string FidPalier { get => _fidPalier; set { if (Changer(ref _fidPalier, value)) OnPropertyChanged(nameof(ExempleFidelite)); } }
+    public string FidPourcent { get => _fidPourcent; set { if (Changer(ref _fidPourcent, value)) OnPropertyChanged(nameof(ExempleFidelite)); } }
+    public string FidGratuit { get => _fidGratuit; set { if (Changer(ref _fidGratuit, value)) OnPropertyChanged(nameof(ExempleFidelite)); } }
+    public ICommand EnregistrerFideliteCommand { get; private set; } = null!;
+    /// <summary>« 1 voyage = 5 pts → 4e voyage : 20 pts → 5e voyage à -50 % → 8e voyage : 40 pts → 9e voyage gratuit ».</summary>
+    public string ExempleFidelite
+    {
+        get
+        {
+            if (!Entier(FidPoints, out int pts) || !Entier(FidPalier, out int palier) || !Entier(FidGratuit, out int gratuit) || pts < 1) return "";
+            int v1 = (int)Math.Ceiling(palier / (double)pts), v2 = (int)Math.Ceiling(gratuit / (double)pts);
+            return $"1 voyage = {pts} pts  →  {v1}e voyage : {v1 * pts} pts  →  {v1 + 1}e voyage à -{FidPourcent} %  →  {v2}e voyage : {v2 * pts} pts  →  {v2 + 1}e voyage gratuit, puis on repart à 0";
+        }
+    }
+
+    private void EnregistrerFidelite()
+    {
+        if (!Entier(FidPoints, out int pts) || !Entier(FidPalier, out int palier) || !Entier(FidPourcent, out int pourcent) || !Entier(FidGratuit, out int gratuit))
+        { Resultat("Le programme fidélité ne contient que des nombres entiers.", ""); return; }
+        if (pts < 1 || palier < pts || gratuit <= palier || pourcent < 1 || pourcent > 100)
+        { Resultat("Il faut : au moins 1 point par voyage, un palier de réduction plus petit que celui du voyage gratuit, et une réduction entre 1 et 100 %.", ""); return; }
+        var p = Session.Parametres.Lire();
+        p.FidelitePointsParVoyage = pts; p.FidelitePalierReduction = palier; p.FidelitePourcentReduction = pourcent; p.FidelitePalierGratuit = gratuit;
+        Session.Parametres.Enregistrer(p);
+        Session.Audit.Ajouter(Moi, "Programme fidélité modifié", $"{pts} pts/voyage · -{pourcent} % à {palier} pts · gratuit à {gratuit} pts");
+        Resultat(null, "Programme fidélité enregistré. Il s'applique tout seul, en ligne et au guichet.");
     }
 
     private void EnregistrerRegles()
@@ -554,11 +596,13 @@ public class GestionViewModel : ViewModelBase
         if (verrou < 1 || verrou > 60) { Resultat("Blocage d'un siège : entre 1 et 60 minutes.", ""); return; }
         if (penalite > 100 || remboursement > 100) { Resultat("Les pourcentages ne dépassent pas 100.", ""); return; }
 
-        Session.Parametres.Enregistrer(new Parametres
-        {
-            DureeVerrouMinutes = verrou, FranchiseBagageKg = franchise, FraisBagageExcedent = excedent,
-            PenaliteReportPourcent = penalite, RemboursementPourcent = remboursement
-        });
+        if (!Entier(ColisForfait, out int colisForfait) || !Entier(ColisPrixKg, out int colisKg)) { Resultat("Le tarif des colis : des nombres entiers (FCFA).", ""); return; }
+        // On part des règles actuelles pour ne pas effacer le programme fidélité
+        var regles = Session.Parametres.Lire();
+        regles.DureeVerrouMinutes = verrou; regles.FranchiseBagageKg = franchise; regles.FraisBagageExcedent = excedent;
+        regles.PenaliteReportPourcent = penalite; regles.RemboursementPourcent = remboursement;
+        regles.ColisForfait = colisForfait; regles.ColisPrixKg = colisKg;
+        Session.Parametres.Enregistrer(regles);
         Session.Audit.Ajouter(Moi, "Règles de vente modifiées", $"verrou {verrou} min · franchise {franchise} kg · excédent {excedent} · report {penalite} %");
         Resultat(null, "Règles enregistrées. Elles s'appliquent aux prochaines ventes.");
     }

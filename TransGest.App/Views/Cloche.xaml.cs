@@ -15,6 +15,7 @@ public record NotifAffichee(int Id, string Titre, string Message, string Quand, 
 public partial class Cloche : UserControl
 {
     private Func<List<Notification>>? _charger;
+    private Func<List<Notification>>? _historique;
     private string _lecteur = "";
     private List<Notification> _notifications = new();
 
@@ -26,9 +27,10 @@ public partial class Cloche : UserControl
     }
 
     /// <summary>À appeler une fois : comment charger les notifications, et qui les lit.</summary>
-    public void Configurer(Func<List<Notification>> charger, string lecteur)
+    public void Configurer(Func<List<Notification>> charger, string lecteur, Func<List<Notification>>? historique = null)
     {
         _charger = charger;
+        _historique = historique;
         _lecteur = lecteur;
         Session.Surveillance.DonneesModifiees -= Actualiser;
         Session.Surveillance.DonneesModifiees += Actualiser;
@@ -57,6 +59,15 @@ public partial class Cloche : UserControl
     {
         Bouton.IsChecked = false;
         if (_notifications.Any(n => !n.Lue)) { Session.Communication.MarquerLues(_lecteur, _notifications.Select(n => n.Id)); Actualiser(); }
+    }
+
+    /// <summary>>>> HISTORIQUE DES NOTIFICATIONS : toutes les notifications reçues, avec recherche et filtre par type.</summary>
+    private void OnHistorique(object sender, RoutedEventArgs e)
+    {
+        Bouton.IsChecked = false;
+        var toutes = (_historique ?? _charger)?.Invoke() ?? new List<Notification>();
+        new HistoriqueNotificationsWindow(toutes) { Owner = Window.GetWindow(this) }.ShowDialog();
+        if (toutes.Any(n => !n.Lue)) { Session.Communication.MarquerLues(_lecteur, toutes.Select(n => n.Id)); Actualiser(); }
     }
 
     private void OnToutLu(object sender, RoutedEventArgs e)

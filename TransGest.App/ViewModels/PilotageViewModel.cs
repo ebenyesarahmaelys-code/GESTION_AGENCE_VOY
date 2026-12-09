@@ -42,9 +42,12 @@ public class VoyageItem
     public string Places => $"{Depart.PlacesOccupees}/{Depart.Capacite}";
     public double Pourcentage => Depart.TauxRemplissage;
 
-    public bool EstParti => Depart.DateHeure <= DateTime.Now;
+    /// <summary>Parti = le contrôleur a appuyé sur GO (ou l'heure est passée pour un ancien voyage).</summary>
+    public bool EstParti => Depart.Statut >= StatutDepart.Parti || Depart.DateHeure <= DateTime.Now;
     public string Statut =>
-        EstParti ? "PARTI"
+        Depart.Statut == StatutDepart.Arrive ? "ARRIVÉ"
+        : Depart.Statut == StatutDepart.Parti ? "EN ROUTE"
+        : EstParti ? "PARTI"
         : Depart.Statut == StatutDepart.Cloture ? "VENTE FERMÉE"
         : Depart.Complet ? "COMPLET"
         : Depart.AlerteSeuil ? $"ALERTE {Depart.SeuilAlerte} %"
@@ -62,6 +65,45 @@ public class VoyageItem
 }
 
 /// <summary>
+/// Un car ou un chauffeur proposé dans « Programmer un voyage » : grisé (pas choisissable) si un papier est expiré
+/// le jour du voyage, avec la raison (« Assurance expirée le 08/12 ») ; un simple rappel sinon (« Vidange à prévoir »).
+/// </summary>
+public class OptionFlotte
+{
+    public object Objet { get; }
+    public string Libelle { get; }
+    public string? Raison { get; }
+    public string? Avertissement { get; }
+    public OptionFlotte(object objet, string libelle, string? raison, string? avertissement = null)
+    { Objet = objet; Libelle = libelle; Raison = raison; Avertissement = avertissement; }
+    public bool Disponible => Raison == null;
+    public string Etat => Raison ?? Avertissement ?? "Disponible";
+    public int Id => Objet is Vehicule v ? v.Id : Objet is Chauffeur c ? c.Id : 0;
+    public override string ToString() => Libelle + (Raison != null ? " · " + Raison : Avertissement != null ? " · " + Avertissement : "");
+}
+
+/// <summary>Un car sur la route (GO fait) : le chef confirme son arrivée quand la gare d'arrivée appelle.</summary>
+public class CarEnRouteItem
+{
+    public Depart Depart { get; }
+    public CarEnRouteItem(Depart d) => Depart = d;
+    public string Titre => $"{Depart.Vehicule?.Immatriculation} · {Depart.Ligne}";
+    public string Detail => $"Parti {Depart.ParLe:HH:mm} · arrivée prévue {(Depart.ParLe ?? Depart.DateHeure).AddMinutes(Depart.Ligne?.DureeMinutes ?? 0):HH:mm} · " +
+                            $"{Depart.Embarques} passager(s) · chauffeur {Depart.NomChauffeur}";
+}
+
+/// <summary>Une alerte papiers / entretien, avec le bouton qui va avec (« Renouveler » ou « Vidange faite »).</summary>
+public class AlerteItem
+{
+    public AlertePapier Alerte { get; }
+    public AlerteItem(AlertePapier a) => Alerte = a;
+    public string Quoi => $"{Alerte.Qui} · {Alerte.Quoi}";
+    public string Echeance => Alerte.Echeance;
+    public bool Expire => Alerte.Expire;
+    public string Bouton => Alerte.Quoi == "vidange" ? "Vidange faite" : "Renouveler";
+}
+
+/// <summary>
 /// L'espace du CHEF D'AGENCE : programmer les voyages (ligne, heure, car, chauffeur), suivre le remplissage,
 /// l'alerte à 90 % (pour ouvrir une vague de plus), fermer la vente avant le départ, supprimer un voyage vide.
 /// </summary>
@@ -74,8 +116,9 @@ public class PilotageViewModel : ViewModelBase
     public ObservableCollection<VoyageItem> Voyages { get; } = new();
     public List<Ligne> Lignes { get; }
     /// <summary>Les bus de l'agence de la classe choisie (Standard ou VIP), relus quand l'admin en ajoute.</summary>
-    public ObservableCollection<Vehicule> Vehicules { get; } = new();
-    public ObservableCollection<Chauffeur> Chauffeurs { get; } = new();
+    public ObservableCollection<OptionFlotte> Vehicules { get; } = new();
+    public ObservableCollection<OptionFlotte> Chauffeurs { get; } = new();
+    private List<Chauffeur> _chauffeurs = new();
 
     public ICommand ProgrammerCommand { get; }
     public ICommand CloturerCommand { get; }
@@ -107,6 +150,8 @@ public class PilotageViewModel : ViewModelBase
         EnvoyerRapportCommand = new Commande(EnvoyerRapport);
         JourPrecedentCommand = new Commande(() => ChangerJour(-1), () => _jour > DateTime.Today.AddDays(-7));
         JourSuivantCommand = new Commande(() => ChangerJour(+1), () => _jour < DateTime.Today.AddDays(60));
+        ArriveCommand = new Commande(p => { if (p is CarEnRouteItem c) Arrive(c); });
+        AlerteCommand = new Commande(p => { if (p is AlerteItem a) TraiterAlerte(a); });
 
         Actualiser();
         _rafraichir.Tick += (_, _) => Actualiser();
@@ -124,6 +169,7 @@ public class PilotageViewModel : ViewModelBase
     {
         _jour = _jour.AddDays(decalage);
         OnPropertyChanged(nameof(JourTexte));
+        ChargerFlotte();   // les papiers sont vérifiés pour ce jour-là
         Message = "";
         Actualiser();
     }
@@ -131,10 +177,14 @@ public class PilotageViewModel : ViewModelBase
     // ---------------- Le formulaire « Programmer un voyage » ----------------
     private Ligne? _ligne;
     public Ligne? LigneChoisie { get => _ligne; set => Changer(ref _ligne, value); }
-    private Vehicule? _vehicule;
-    public Vehicule? VehiculeChoisi { get => _vehicule; set => Changer(ref _vehicule, value); }
-    private Chauffeur? _chauffeur;
-    public Chauffeur? ChauffeurChoisi { get => _chauffeur; set => Changer(ref _chauffeur, value); }
+    private OptionFlotte? _vehicule;
+    public OptionFlotte? VehiculeChoisi { get => _vehicule; set => Changer(ref _vehicule, value); }
+    private OptionFlotte? _chauffeur;
+    public OptionFlotte? ChauffeurChoisi { get => _chauffeur; set => Changer(ref _chauffeur, value); }
+    /// <summary>>>> RECHERCHE d'un car ou d'un chauffeur quand la flotte est grande (immatriculation, modèle, nom, téléphone).</summary>
+    private string _rechercheBus = "", _rechercheChauffeur = "";
+    public string RechercheBus { get => _rechercheBus; set { if (Changer(ref _rechercheBus, value)) ChargerFlotte(); } }
+    public string RechercheChauffeur { get => _rechercheChauffeur; set { if (Changer(ref _rechercheChauffeur, value)) ChargerFlotte(); } }
     private string _heure = "";
     /// <summary>Heure de départ, ex. « 08:00 » ou « 8h30 ».</summary>
     public string Heure { get => _heure; set => Changer(ref _heure, value); }
@@ -155,7 +205,8 @@ public class PilotageViewModel : ViewModelBase
     private bool _vip;
     public bool ClasseStandard { get => !_vip; set { if (value && _vip) { _vip = false; ClasseChangee(); } } }
     public bool ClasseVip { get => _vip; set { if (value && !_vip) { _vip = true; ClasseChangee(); } } }
-    public string TexteFlotte => Vehicules.Count == 0
+    public string TexteFlotte => Vehicules.Count == 0 && RechercheBus.Trim() != "" ? "Aucun bus ne correspond à la recherche."
+        : Vehicules.Count == 0
         ? $"Aucun bus {(_vip ? "VIP" : "Standard")} dans l'agence : l'administrateur doit en ajouter (Administration › Cars et chauffeurs)."
         : "";
     private void ClasseChangee()
@@ -165,16 +216,24 @@ public class PilotageViewModel : ViewModelBase
         ChargerFlotte();
     }
 
-    /// <summary>Les bus (de la classe choisie) et les chauffeurs de l'agence ; on garde ce qui était sélectionné.</summary>
+    /// <summary>
+    /// Les bus (de la classe choisie) et les chauffeurs de l'agence, filtrés par la recherche ; on garde ce qui était sélectionné.
+    /// Un papier expiré le jour du voyage = grisé avec la raison (le logiciel refusera aussi de le programmer).
+    /// </summary>
     private void ChargerFlotte()
     {
         int? vehicule = VehiculeChoisi?.Id, chauffeur = ChauffeurChoisi?.Id;
+        string rb = RechercheBus.Trim(), rc = RechercheChauffeur.Trim();
         Vehicules.Clear();
-        foreach (var v in Session.Planning.Vehicules(Agence).Where(v => (v.Classe == Classe.Vip) == _vip)) Vehicules.Add(v);
+        foreach (var v in Session.Suivi.Vehicules(Agence).Where(v => (v.Classe == Classe.Vip) == _vip)
+                     .Where(v => rb == "" || $"{v.Immatriculation} {v.Modele}".Contains(rb, StringComparison.OrdinalIgnoreCase)))
+            Vehicules.Add(new OptionFlotte(v, $"{v.Immatriculation} · {v.Modele} · {v.Capacite} pl.", DepotSuivi.RaisonCar(v, _jour), DepotSuivi.AvertissementCar(v)));
+        _chauffeurs = Session.Suivi.Chauffeurs(Agence);
         Chauffeurs.Clear();
-        foreach (var c in Session.Planning.Chauffeurs(Agence)) Chauffeurs.Add(c);
-        VehiculeChoisi = Vehicules.FirstOrDefault(v => v.Id == vehicule);
-        ChauffeurChoisi = Chauffeurs.FirstOrDefault(c => c.Id == chauffeur);
+        foreach (var c in _chauffeurs.Where(c => rc == "" || $"{c.Nom} {c.Telephone} {c.NumeroPermis}".Contains(rc, StringComparison.OrdinalIgnoreCase)))
+            Chauffeurs.Add(new OptionFlotte(c, c.Nom, DepotSuivi.RaisonChauffeur(c, _jour)));
+        VehiculeChoisi = Vehicules.FirstOrDefault(v => v.Id == vehicule && v.Disponible);
+        ChauffeurChoisi = Chauffeurs.FirstOrDefault(c => c.Id == chauffeur && c.Disponible);
         OnPropertyChanged(nameof(TexteFlotte));
     }
 
@@ -220,6 +279,7 @@ public class PilotageViewModel : ViewModelBase
     public void Actualiser()
     {
         ChargerFlotte();
+        ChargerSuivi();
         TousLesBus.Clear();
         foreach (var v in Session.Planning.Vehicules(Agence)) TousLesBus.Add(v);
         Voyages.Clear();
@@ -240,11 +300,15 @@ public class PilotageViewModel : ViewModelBase
             Erreur("Heure invalide. Écrivez par exemple 08:00 ou 14h30.");
             return;
         }
+        if (!VehiculeChoisi.Disponible) { Erreur($"Ce car ne peut pas partir : {VehiculeChoisi.Raison}."); return; }
+        if (!ChauffeurChoisi.Disponible) { Erreur($"Ce chauffeur ne peut pas conduire : {ChauffeurChoisi.Raison}."); return; }
         var date = _jour.Date + heure;
         string? erreur = Session.Planning.Programmer(Agence, LigneChoisie.Id, VehiculeChoisi.Id, ChauffeurChoisi.Id, date, Moi, DateTime.Now);
         if (erreur != null) { Erreur(erreur); return; }
 
-        Message = $"Voyage programmé : {LigneChoisie} le {date:dd/MM} à {date:HH:mm} ({VehiculeChoisi.Immatriculation}, {ChauffeurChoisi.Nom}). Il est en vente au guichet.";
+        int enAttente = Session.Attente.NombreEnAttente(Session.Planning.DernierProgramme);
+        Message = $"Voyage programmé : {LigneChoisie} le {date:dd/MM} à {date:HH:mm} ({((Vehicule)VehiculeChoisi.Objet).Immatriculation}, {((Chauffeur)ChauffeurChoisi.Objet).Nom}). Il est en vente au guichet." +
+                  (enAttente > 0 ? $" {enAttente} personne(s) en liste d'attente sont prévenues en premier." : "");
         MessageOk = true;
         Heure = "";
         Actualiser();
@@ -289,7 +353,7 @@ public class PilotageViewModel : ViewModelBase
             string agence = u.Agence?.Nom ?? "";
             string fichier = manifeste
                 ? DocumentsPdf.Manifeste(v.Depart, passagers, agence, u.Nom)
-                : DocumentsPdf.FicheDeRoute(v.Depart, Chauffeurs.FirstOrDefault(c => c.Id == v.Depart.ChauffeurId), passagers, agence, u.Nom);
+                : DocumentsPdf.FicheDeRoute(v.Depart, _chauffeurs.FirstOrDefault(c => c.Id == v.Depart.ChauffeurId), passagers, agence, u.Nom);
             Session.Audit.Ajouter(u.Id, manifeste ? $"Manifeste édité #{v.Depart.Id}" : $"Fiche de route éditée #{v.Depart.Id}", $"{v.Ligne} {v.Heure}");
             BilletPdf.Ouvrir(fichier);
             Message = $"{(manifeste ? "Manifeste" : "Fiche de route")} ouvert : {v.Ligne} de {v.Heure}.";
@@ -328,6 +392,60 @@ public class PilotageViewModel : ViewModelBase
         Message = $"Rapport du {_jour:dd/MM} envoyé à l'administration ({rapport.TotalBillets} billet(s), {Tarifs.Fcfa(rapport.TotalMontant)}).";
         MessageOk = true;
         CommentaireRapport = "";
+    }
+
+    // ---------------- >>> SUIVI DES CARS : en route (bouton Arrivé) + papiers et entretien ----------------
+    public ObservableCollection<CarEnRouteItem> CarsEnRoute { get; } = new();
+    public ObservableCollection<AlerteItem> Alertes { get; } = new();
+    public bool AucunCarEnRoute => CarsEnRoute.Count == 0;
+    public bool AucuneAlerte => Alertes.Count == 0;
+    public ICommand ArriveCommand { get; private set; } = null!;
+    public ICommand AlerteCommand { get; private set; } = null!;
+    private string _messageSuivi = "";
+    public string MessageSuivi { get => _messageSuivi; private set => Changer(ref _messageSuivi, value); }
+
+    public void ChargerSuivi()
+    {
+        CarsEnRoute.Clear();
+        foreach (var d in Session.Suivi.EnRoute(Agence)) CarsEnRoute.Add(new CarEnRouteItem(d));
+        Alertes.Clear();
+        foreach (var a in Session.Suivi.Alertes(Agence, DateTime.Today)) Alertes.Add(new AlerteItem(a));
+        OnPropertyChanged(nameof(AucunCarEnRoute)); OnPropertyChanged(nameof(AucuneAlerte));
+    }
+
+    /// <summary>La gare d'arrivée a appelé : le car est arrivé. Fin du voyage, colis arrivés (e-mails), kilométrage du car.</summary>
+    private void Arrive(CarEnRouteItem car)
+    {
+        var reponse = System.Windows.MessageBox.Show($"Confirmer l'arrivée du car {car.Titre} ?\n\nLes destinataires des colis seront prévenus par e-mail.",
+            "Arrivée", System.Windows.MessageBoxButton.YesNo, System.Windows.MessageBoxImage.Question);
+        if (reponse != System.Windows.MessageBoxResult.Yes) return;
+        var (resultat, erreur) = Session.Suivi.Arriver(car.Depart.Id, Moi, DateTime.Now);
+        if (resultat == null) { MessageSuivi = erreur ?? ""; return; }
+        MailsColis.Arrives(resultat.ColisArrives);
+        MessageSuivi = $"Arrivée confirmée : {car.Titre} · {resultat.ColisArrives.Count} colis arrivé(s), destinataires prévenus · +{resultat.Kilometres} km au compteur.";
+        ChargerSuivi();
+        Actualiser();
+    }
+
+    /// <summary>« Renouveler » demande la nouvelle date de fin ; « Vidange faite » remet le compteur de vidange à zéro.</summary>
+    private void TraiterAlerte(AlerteItem a)
+    {
+        if (a.Alerte.Quoi == "vidange")
+        {
+            Session.Suivi.VidangeFaite(a.Alerte.Id, Moi);
+            MessageSuivi = $"Vidange notée pour {a.Alerte.Qui}.";
+        }
+        else
+        {
+            string? saisie = Views.SaisieWindow.Demander($"Renouveler : {a.Quoi}", "Nouvelle date de fin (jj/mm/aaaa)", DateTime.Today.AddYears(1).ToString("dd/MM/yyyy"));
+            if (saisie == null) return;
+            if (!DateTime.TryParseExact(saisie.Trim(), new[] { "dd/MM/yyyy", "d/M/yyyy" }, CultureInfo.InvariantCulture, DateTimeStyles.None, out var fin))
+            { MessageSuivi = "Date invalide : écrivez par exemple 31/12/2027."; return; }
+            string? erreur = Session.Suivi.Renouveler(a.Alerte.Type, a.Alerte.Id, a.Alerte.Quoi, fin, Moi);
+            MessageSuivi = erreur ?? $"{a.Quoi} : valable jusqu'au {fin:dd/MM/yyyy}.";
+        }
+        ChargerSuivi();
+        ChargerFlotte();
     }
 
     // ---------------- Prévisions des 7 prochains jours ----------------

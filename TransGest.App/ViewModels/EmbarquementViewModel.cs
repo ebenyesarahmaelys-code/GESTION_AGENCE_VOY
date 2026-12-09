@@ -19,6 +19,24 @@ public class PassagerBord
     public string Etat => ABord ? "À BORD" : "ATTENDU";
 }
 
+/// <summary>Un colis du voyage, à cocher quand il est dans la soute.</summary>
+public class ColisBord
+{
+    public Colis Colis { get; }
+    public ColisBord(Colis k) => Colis = k;
+    public string Code => Colis.Code;
+    public string Qui => $"{Colis.ExpediteurNom} → {Colis.DestinataireNom}";
+    public string Detail => $"{Colis.Contenu} · {Colis.Poids:0.#} kg" + (Colis.Fragile ? " · FRAGILE" : "");
+    public bool Charge => Colis.Charge || Colis.Statut != StatutColis.Enregistre;
+    public string Etat => Colis.Statut switch
+    {
+        StatutColis.EnRoute => "EN ROUTE",
+        StatutColis.Arrive => "ARRIVÉ",
+        StatutColis.Retire => "RETIRÉ",
+        _ => Colis.Charge ? "DANS LA SOUTE" : "À CHARGER"
+    };
+}
+
 /// <summary>
 /// L'écran du CONTRÔLEUR : choisir le voyage, scanner (ou taper) le n° du billet ou le code d'une étiquette bagage.
 /// Un code qui commence par « TG- » est un billet ; sinon c'est une étiquette bagage (ex. YDE-DLA-3011-S14-B1).
@@ -45,6 +63,8 @@ public class EmbarquementViewModel : ViewModelBase
         ScannerCommand = new Commande(Scanner);
         EmbarquerCommand = new Commande(Embarquer, () => PeutEmbarquer);
         ActiverTelephoneCommand = new Commande(ActiverTelephone);
+        CocherColisCommand = new Commande(p => { if (p is ColisBord k) CocherColis(k); });
+        GoCommand = new Commande(Go, () => PeutPartir);
         DesactiverTelephoneCommand = new Commande(DesactiverTelephone);
 
         ChargerVoyages();
@@ -83,6 +103,64 @@ public class EmbarquementViewModel : ViewModelBase
         OnPropertyChanged(nameof(TitreVoyage)); OnPropertyChanged(nameof(SousTitreVoyage));
         EffacerResultat();
         ChargerPassagers();
+        MessageDepart = "";
+    }
+
+    // ------------------------------------------------------------------
+    // >>> FONCTIONNALITE : COLIS ET GO — le contrôleur coche les colis chargés, puis appuie sur GO :
+    // le car part (il apparaît sur la carte), les colis cochés sont « en route », les autres passent au départ suivant.
+    // Un e-mail part à chaque expéditeur et destinataire.
+    // ------------------------------------------------------------------
+
+    public ObservableCollection<ColisBord> ColisVoyage { get; } = new();
+    public ICommand CocherColisCommand { get; }
+    public ICommand GoCommand { get; }
+    public string CompteurColis => $"{ColisVoyage.Count(k => k.Charge)} / {ColisVoyage.Count}";
+    public bool AucunColis => ColisVoyage.Count == 0;
+    public bool PeutPartir => Voyage != null && Voyage.Depart.Statut < StatutDepart.Parti;
+    public bool DejaParti => Voyage != null && Voyage.Depart.Statut >= StatutDepart.Parti;
+    public string LibelleGo => DejaParti ? $"Parti à {Voyage!.Depart.ParLe:HH:mm} ✓" : "GO · le car part";
+    private string _messageDepart = "";
+    public string MessageDepart { get => _messageDepart; private set => Changer(ref _messageDepart, value); }
+    public string ConseilDepart => Voyage == null ? ""
+        : DejaParti ? "Le car est sur la route : il apparaît sur la carte. Le chef d'agence confirmera son arrivée."
+        : ColisVoyage.Any(k => !k.Charge) ? $"{ColisVoyage.Count(k => !k.Charge)} colis pas encore chargé(s) : ils partiront avec le départ suivant si vous appuyez sur GO."
+        : "Quand tout le monde est à bord et les colis chargés, appuyez sur GO.";
+
+    private void ChargerColis()
+    {
+        ColisVoyage.Clear();
+        if (Voyage != null) foreach (var k in Session.Colis.DuDepart(Voyage.Depart.Id)) ColisVoyage.Add(new ColisBord(k));
+        foreach (var n in new[] { nameof(CompteurColis), nameof(AucunColis), nameof(PeutPartir), nameof(DejaParti), nameof(LibelleGo), nameof(ConseilDepart) })
+            OnPropertyChanged(n);
+    }
+
+    private void CocherColis(ColisBord k)
+    {
+        if (k.Colis.Statut != StatutColis.Enregistre) return;
+        Session.Colis.Cocher(k.Colis.Id, !k.Colis.Charge);
+        ChargerColis();
+    }
+
+    private void Go()
+    {
+        if (Voyage == null) return;
+        int restants = ColisVoyage.Count(k => !k.Charge);
+        var reponse = System.Windows.MessageBox.Show(
+            $"Le car {Voyage.Vehicule} part maintenant ?\n\n{Passagers.Count(p => p.ABord)} passager(s) à bord sur {Passagers.Count}, " +
+            $"{ColisVoyage.Count(k => k.Charge)} colis chargé(s)" + (restants > 0 ? $", {restants} colis pour le départ suivant." : "."),
+            "GO", System.Windows.MessageBoxButton.YesNo, System.Windows.MessageBoxImage.Question);
+        if (reponse != System.Windows.MessageBoxResult.Yes) return;
+        var (resultat, erreur) = Session.Suivi.Partir(Voyage.Depart.Id, Moi, DateTime.Now);
+        if (resultat == null) { MessageDepart = erreur ?? ""; return; }
+        MailsColis.EnRoute(resultat.ColisPartis);
+        MailsColis.Reportes(resultat.ColisReportes);
+        MessageDepart = $"Parti à {DateTime.Now:HH:mm} avec {resultat.ColisPartis.Count} colis. Expéditeurs et destinataires prévenus par e-mail.";
+        int id = Voyage.Depart.Id;
+        ChargerVoyages();
+        var v = Voyages.FirstOrDefault(x => x.Depart.Id == id);
+        if (v != null) { Voyage = v; OnPropertyChanged(nameof(TitreVoyage)); OnPropertyChanged(nameof(SousTitreVoyage)); }
+        ChargerColis();
     }
 
     /// <summary>Un billet vendu, un voyage ajouté… ailleurs : on recharge la liste.</summary>
@@ -94,6 +172,7 @@ public class EmbarquementViewModel : ViewModelBase
 
     private void ChargerPassagers()
     {
+        ChargerColis();
         Passagers.Clear();
         if (Voyage == null) { MettreAJourCompteur(); return; }
         // Les attendus d'abord (c'est eux qu'on cherche), puis ceux déjà à bord

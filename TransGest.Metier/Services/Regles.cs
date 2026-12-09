@@ -34,15 +34,45 @@ public static class Tarifs
 {
     public static int PrixBillet(Ligne ligne, Classe classe) => classe == Classe.Vip ? ligne.PrixVip : ligne.PrixStandard;
 
-    // >>> FONCTIONNALITE : FIDÉLITÉ — 1 point par tranche de 1 000 FCFA dépensés (billets non annulés)
-    public const int SeuilArgent = 40, SeuilOr = 100;
-    public static int Points(int totalDepense) => totalDepense / 1000;
-    public static string Niveau(int points) => points >= SeuilOr ? "OR" : points >= SeuilArgent ? "ARGENT" : "BRONZE";
-    /// <summary>Réduction automatique selon le niveau : Argent -5 %, Or -10 %.</summary>
-    public static int RemiseFidelite(int points) => points >= SeuilOr ? 10 : points >= SeuilArgent ? 5 : 0;
-    /// <summary>Promotion + fidélité s'additionnent, sans dépasser 50 %.</summary>
-    public static int PourcentRemise(int promo, int fidelite) => Math.Min(50, promo + fidelite);
-    public static int PrixRemise(int prix, int pourcent) => prix - prix * pourcent / 100;
+    // >>> FONCTIONNALITE : FIDÉLITÉ — des points à chaque voyage, sans aucun code à saisir.
+    // Réglage par défaut : 5 points par voyage payé ; à 20 points, le voyage suivant est à -50 % ;
+    // à 40 points, le voyage suivant est GRATUIT, puis le compteur repart à 0.
+    // Avec 5 points par voyage, un cycle = 9 voyages : 4 plein tarif → 5e à -50 % → 3 plein tarif → 9e gratuit.
+
+    /// <summary>Nombre de voyages dans un cycle complet (jusqu'au voyage gratuit compris).</summary>
+    public static int VoyagesParCycle(Parametres p) => Math.Max(1, p.FidelitePalierGratuit / Math.Max(1, p.FidelitePointsParVoyage)) + 1;
+
+    /// <summary>Les points du client d'après le nombre de voyages qu'il a payés (billets non annulés).</summary>
+    public static int Points(int voyagesPayes, Parametres p) => voyagesPayes % VoyagesParCycle(p) * p.FidelitePointsParVoyage;
+
+    /// <summary>La réduction du PROCHAIN voyage : 100 (gratuit), le pourcentage du palier 1 (ex. 50), ou 0.</summary>
+    public static int RemiseFidelite(int points, Parametres p) =>
+        points >= p.FidelitePalierGratuit ? 100
+        : points >= p.FidelitePalierReduction && points < p.FidelitePalierReduction + p.FidelitePointsParVoyage ? p.FidelitePourcentReduction
+        : 0;
+
+    /// <summary>Ce qu'on affiche au client et à la caisse : « Prochain voyage gratuit », « -50 % sur le prochain voyage »…</summary>
+    public static string MessageFidelite(int points, Parametres p)
+    {
+        int remise = RemiseFidelite(points, p);
+        if (remise == 100) return "Le prochain voyage est gratuit (palier fidélité).";
+        if (remise > 0) return $"Le prochain voyage est à -{remise} % (palier fidélité).";
+        int cible = points < p.FidelitePalierReduction ? p.FidelitePalierReduction : p.FidelitePalierGratuit;
+        int voyages = (int)Math.Ceiling((cible - points) / (double)Math.Max(1, p.FidelitePointsParVoyage));
+        return cible == p.FidelitePalierReduction
+            ? $"Encore {voyages} voyage(s) et le suivant est à -{p.FidelitePourcentReduction} %."
+            : $"Encore {voyages} voyage(s) et le suivant est gratuit.";
+    }
+
+    /// <summary>La promotion puis la fidélité, l'une après l'autre : 8 000 → -15 % = 6 800 → -50 % = 3 400.</summary>
+    public static int PrixAvecRemises(int prix, int pourcentPromo, int pourcentFidelite) =>
+        PrixRemise(PrixRemise(prix, pourcentPromo), pourcentFidelite);
+    public static int PrixRemise(int prix, int pourcent) => prix - prix * Math.Clamp(pourcent, 0, 100) / 100;
+
+    // >>> FONCTIONNALITE : COLIS — un forfait jusqu'à 5 kg, puis un prix par kilo en plus
+    public const double ColisPoidsForfait = 5;
+    public static int PrixColis(double poidsKg, Parametres p) =>
+        p.ColisForfait + (int)Math.Ceiling(Math.Max(0, poidsKg - ColisPoidsForfait)) * p.ColisPrixKg;
 
     /// <summary>Frais de bagage : gratuit jusqu'à la franchise (15 kg), forfait au-delà.</summary>
     public static int FraisBagage(double poidsKg, Parametres p) => poidsKg > p.FranchiseBagageKg ? p.FraisBagageExcedent : 0;

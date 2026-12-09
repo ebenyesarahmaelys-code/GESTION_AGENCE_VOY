@@ -13,6 +13,9 @@ public class DepotPlanning
     private readonly BaseDeDonnees _db;
     public DepotPlanning(BaseDeDonnees db) => _db = db;
 
+    /// <summary>L'id du dernier voyage programmé (la liste d'attente prévient ses inscrits en premier).</summary>
+    public int DernierProgramme { get; private set; }
+
     /// <summary>Les lignes qui partent de cette agence (ex. Yaoundé → Douala, Yaoundé → Bafoussam).</summary>
     public List<Ligne> Lignes(int? agenceDepartId = null)
     {
@@ -78,6 +81,15 @@ public class DepotPlanning
         int capacite = (int)Scalaire(c, "SELECT Capacite FROM Vehicules WHERE Id = $v AND AgenceId = $a", tx, ("$v", vehiculeId), ("$a", agenceId));
         if (capacite == 0) return "Ce car n'appartient pas à votre agence.";
 
+        // >>> PAPIERS : un car sans visite technique ou sans assurance valable, ou un chauffeur au permis expiré, ne part pas
+        string? finVisite = Commande(c, "SELECT FinVisite FROM Vehicules WHERE Id = $v", tx, ("$v", vehiculeId)).ExecuteScalar() as string;
+        string? finAssurance = Commande(c, "SELECT FinAssurance FROM Vehicules WHERE Id = $v", tx, ("$v", vehiculeId)).ExecuteScalar() as string;
+        string? finPermis = Commande(c, "SELECT FinPermis FROM Chauffeurs WHERE Id = $ch", tx, ("$ch", chauffeurId)).ExecuteScalar() as string;
+        var car = new Vehicule { FinVisite = JourOuNull(finVisite), FinAssurance = JourOuNull(finAssurance) };
+        if (DepotSuivi.RaisonCar(car, dateHeure) is string raisonCar) return $"Ce car ne peut pas partir : {raisonCar.ToLowerInvariant()}.";
+        if (DepotSuivi.RaisonChauffeur(new Chauffeur { FinPermis = JourOuNull(finPermis) }, dateHeure) is string raisonChauffeur)
+            return $"Ce chauffeur ne peut pas conduire : {raisonChauffeur.ToLowerInvariant()}.";
+
         // Le car (ou le chauffeur) est-il déjà pris ? On bloque l'aller ET le retour : 2 × la durée du trajet.
         string debut = Texte(dateHeure.AddMinutes(-2 * duree)), fin = Texte(dateHeure.AddMinutes(2 * duree));
         if (Scalaire(c, "SELECT COUNT(*) FROM Departs WHERE VehiculeId = $v AND DateHeure > $d AND DateHeure < $f", tx,
@@ -101,6 +113,7 @@ public class DepotPlanning
             $"Voyage {lettre} · {trajet} le {dateHeure:dd/MM à HH:mm} ({capacite} places) : il est en vente.", "voyage");
         DepotAudit.Ajouter(c, tx, utilisateurId, $"Voyage programmé #{departId}", $"{dateHeure:dd/MM HH:mm} · {capacite} places", maintenant);
         tx.Commit();
+        DernierProgramme = departId;
         return null;
     }
 

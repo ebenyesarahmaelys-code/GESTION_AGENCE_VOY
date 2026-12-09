@@ -17,14 +17,30 @@ public class OffreItem
     public string Arrivee => Langue.T("arrivée vers ", "arrives around ") + Depart.DateHeure.AddMinutes(Depart.Ligne!.DureeMinutes).ToString("HH:mm");
     public string Classe => Depart.Classe == Core.Models.Classe.Vip ? Langue.T("VIP · sièges larges 2+1", "VIP · wide seats 2+1") : "Standard · 2+2";
     public bool EstVip => Depart.Classe == Core.Models.Classe.Vip;
-    public string Prix => Tarifs.Fcfa(Tarifs.PrixBillet(Depart.Ligne!, Depart.Classe));
-    public string Bouton => Langue.T("Choisir mes sièges", "Choose my seats");
+    /// <summary>La promotion en cours sur ce voyage (déjà déduite du prix affiché).</summary>
+    public Promotion? Promo { get; init; }
+    public string Prix => Tarifs.Fcfa(Tarifs.PrixRemise(Tarifs.PrixBillet(Depart.Ligne!, Depart.Classe), Promo?.Pourcent ?? 0));
+    public string PrixAvant => Tarifs.Fcfa(Tarifs.PrixBillet(Depart.Ligne!, Depart.Classe));
+    public bool APromo => Promo != null;
+    public string TextePromo => Promo == null ? "" : $"promo -{Promo.Pourcent} % incluse";
+    public string Bouton => Complet ? Langue.T("Liste d'attente", "Waiting list") : Langue.T("Choisir mon siège", "Choose my seat");
     public int Restantes => Depart.Capacite - Depart.PlacesOccupees;
     public string Places => Restantes == 0 ? Langue.T("Complet", "Full") : Restantes <= 5
         ? Langue.T($"Plus que {Restantes} place(s)", $"Only {Restantes} seat(s) left") : Langue.T($"{Restantes} places libres", $"{Restantes} free seats");
     public bool Complet => Restantes == 0;
     public string Car => $"{Depart.Vehicule!.Modele} · V{Depart.Vague}";
 }
+
+/// <summary>Un jour de la bande des 7 jours (avec le nombre de départs).</summary>
+public record JourItem(DateTime Date, int Departs, bool Choisi)
+{
+    public string Libelle => Date.ToString("ddd d MMM");
+    public string Nombre => Departs == 0 ? Langue.T("aucun départ", "no trip") : Langue.T($"{Departs} départ(s)", $"{Departs} trip(s)");
+    public bool Aucun => Departs == 0;
+}
+
+/// <summary>Une proposition quand il n'y a aucun départ : un autre jour, ou une autre destination le même jour.</summary>
+public record PropositionItem(string Titre, string Detail, string Bouton, DateTime Jour, Agence? Arrivee);
 
 /// <summary>Une destination proposée sur l'accueil (une ligne du réseau, avec son prix de départ).</summary>
 public record DestinationItem(Ligne Ligne, string Titre, string Prix, string Duree);
@@ -51,6 +67,10 @@ public class MonVoyageItem
         _ => !AVenir ? Langue.T("NON UTILISÉ", "NOT USED") : Voyage.Confirmee ? Langue.T("À VENIR", "UPCOMING") : Langue.T("À CONFIRMER AU GUICHET", "TO CONFIRM AT THE COUNTER")
     };
     public bool PeutTelecharger => Voyage.Statut == StatutBillet.Valide && AVenir;
+    // Pour la liste « Mes derniers voyages » de l'accueil
+    public string DateCourte => Voyage.Depart.ToString("dd MMM");
+    public string ClasseTexte => Voyage.Classe == Classe.Vip ? "VIP" : "Standard";
+    public string EtatCourt => Voyage.Statut == StatutBillet.Annule ? Langue.T("Annulé", "Cancelled") : Langue.T("Effectué", "Taken");
 }
 
 /// <summary>
@@ -71,7 +91,10 @@ public class ClientViewModel : ViewModelBase
         RechercherCommand = new Commande(Rechercher);
         JourPrecedentCommand = new Commande(() => ChangerJour(-1), () => _jour > DateTime.Today);
         JourSuivantCommand = new Commande(() => ChangerJour(+1), () => _jour < DateTime.Today.AddDays(60));
-        ChoisirOffreCommand = new Commande(p => { if (p is OffreItem o && !o.Complet) ChoisirOffre(o); });
+        ChoisirOffreCommand = new Commande(p => { if (p is OffreItem o) { if (o.Complet) InscrireAttente(o); else ChoisirOffre(o); } });
+        ChoisirJourCommand = new Commande(p => { if (p is JourItem j) { _jour = j.Date; OnPropertyChanged(nameof(JourTexte)); Rechercher(); } });
+        PropositionCommand = new Commande(p => { if (p is PropositionItem x) Proposition(x); });
+        AvertirCommand = new Commande(Avertir);
         SiegeCommand = new Commande(p => { if (p is SiegeItem s) CliquerSiege(s); });
         RetourRechercheCommand = new Commande(() => { LibererSieges(); Etape = 1; });
         VersPaiementCommand = new Commande(VersPaiement, () => Passagers.Count > 0);
@@ -85,6 +108,9 @@ public class ClientViewModel : ViewModelBase
         AllerReserverCommand = new Commande(() => DemandeOnglet?.Invoke("Reserver"));
         SuivreCommand = new Commande(() => DemandeOnglet?.Invoke("Carte"));
         BilletProchainCommand = new Commande(() => { if (_prochain != null) Telecharger(_prochain); });
+        AnnulerProchainCommand = new Commande(() => { if (_prochain is { PeutAnnuler: true }) AnnulerVoyage(_prochain); });
+        VoirDepartsCommand = new Commande(() => { LibererSieges(); Etape = 1; Rechercher(); DemandeOnglet?.Invoke("Reserver"); });
+        ReprendreTrajetCommand = new Commande(ReprendreTrajet);
         Destinations = Session.Planning.Lignes()
             .Select(l => new DestinationItem(l, l.ToString(), "dès " + Tarifs.Fcfa(l.PrixStandard), $"{l.DureeMinutes / 60} h {l.DureeMinutes % 60:00}"))
             .ToList();
@@ -220,15 +246,100 @@ public class ClientViewModel : ViewModelBase
     private void Rechercher()
     {
         Offres.Clear();
-        if (VilleDepart == null || VilleArrivee == null) { MessageRecherche = Langue.T("Choisissez la ville de départ et la ville d'arrivée.", "Choose where you leave from and where you are going."); return; }
-        if (VilleDepart.Id == VilleArrivee.Id) { MessageRecherche = Langue.T("La ville d'arrivée doit être différente de la ville de départ.", "The destination must be different from the departure city."); return; }
+        Propositions.Clear();
+        Jours.Clear();
+        if (VilleDepart == null || VilleArrivee == null) { MessageRecherche = Langue.T("Choisissez la ville de départ et la ville d'arrivée.", "Choose where you leave from and where you are going."); MajRecherche(); return; }
+        if (VilleDepart.Id == VilleArrivee.Id) { MessageRecherche = Langue.T("La ville d'arrivée doit être différente de la ville de départ.", "The destination must be different from the departure city."); MajRecherche(); return; }
         Session.Vente.LibererExpirees(DateTime.Now);
         foreach (var d in Session.Clients.Rechercher(VilleDepart.Id, VilleArrivee.Id, _jour, DateTime.Now).Where(d => _classe == null || d.Classe == _classe))
-            Offres.Add(new OffreItem(d));
+            Offres.Add(new OffreItem(d) { Promo = Session.Communication.PromoAuto(d, DateTime.Now) });
+
+        // La bande des 7 jours : le nombre de départs sous chaque date
+        var debut = _jour.AddDays(-3) < DateTime.Today ? DateTime.Today : _jour.AddDays(-3);
+        for (int i = 0; i < 7; i++)
+        {
+            var j = debut.AddDays(i);
+            Jours.Add(new JourItem(j, Session.Clients.CompterDeparts(VilleDepart.Id, VilleArrivee.Id, j, DateTime.Now), j == _jour));
+        }
+
         MessageRecherche = Offres.Count == 0
-            ? Langue.T($"Aucun voyage {VilleDepart.Ville} → {VilleArrivee.Ville} en vente ce jour-là. Essayez un autre jour.",
-                       $"No {VilleDepart.Ville} → {VilleArrivee.Ville} trip on sale that day. Try another day.")
-            : Langue.T($"{Offres.Count} voyage(s) {VilleDepart.Ville} → {VilleArrivee.Ville}", $"{Offres.Count} trip(s) {VilleDepart.Ville} → {VilleArrivee.Ville}");
+            ? Langue.T($"Aucun départ {VilleDepart.Ville} → {VilleArrivee.Ville} le {_jour:dddd d MMMM}.", $"No {VilleDepart.Ville} → {VilleArrivee.Ville} trip on {_jour:dddd d MMMM}.")
+            : Langue.T($"{Offres.Count} départ(s) {VilleDepart.Ville} → {VilleArrivee.Ville} le {_jour:dddd d MMMM}", $"{Offres.Count} trip(s) {VilleDepart.Ville} → {VilleArrivee.Ville} on {_jour:dddd d MMMM}");
+        if (Offres.Count == 0) Proposer();
+        MajRecherche();
+    }
+
+    /// <summary>Aucun départ : on propose les jours les plus proches qui ont des places, et les autres destinations ce jour-là.</summary>
+    private void Proposer()
+    {
+        if (VilleDepart == null || VilleArrivee == null) return;
+        foreach (int sens in new[] { -1, +1 })
+            for (int k = 1; k <= 7; k++)
+            {
+                var j = _jour.AddDays(sens * k);
+                if (j < DateTime.Today) break;
+                var departs = Session.Clients.Rechercher(VilleDepart.Id, VilleArrivee.Id, j, DateTime.Now).Where(d => !d.Complet).ToList();
+                if (departs.Count == 0) continue;
+                int prix = departs.Min(d => Tarifs.PrixRemise(Tarifs.PrixBillet(d.Ligne!, d.Classe), Session.Communication.PromoAuto(d, DateTime.Now)?.Pourcent ?? 0));
+                Propositions.Add(new PropositionItem($"{j:dddd d MMMM} · {(sens < 0 ? Langue.T("avant", "before") : Langue.T("après", "after"))}",
+                    $"{departs.Count} départ(s) · premier à {departs[0].DateHeure:HH:mm} · dès {Tarifs.Fcfa(prix)}", Langue.T("Voir ces départs", "See these trips"), j, null));
+                break;
+            }
+        foreach (var autre in Agences.Where(a => a.Id != VilleDepart.Id && a.Id != VilleArrivee.Id))
+        {
+            int n = Session.Clients.CompterDeparts(VilleDepart.Id, autre.Id, _jour, DateTime.Now);
+            if (n > 0) Propositions.Add(new PropositionItem($"{VilleDepart.Ville} → {autre.Ville} · {Langue.T("ce jour-là", "that day")}",
+                $"{n} départ(s)", Langue.T("Voir", "See"), _jour, autre));
+        }
+    }
+
+    public ObservableCollection<JourItem> Jours { get; } = new();
+    public ObservableCollection<PropositionItem> Propositions { get; } = new();
+    public bool AucuneOffre => Offres.Count == 0 && VilleDepart != null && VilleArrivee != null && VilleDepart.Id != VilleArrivee.Id;
+    public bool AOffres => Offres.Count > 0;
+    public ICommand ChoisirJourCommand { get; private set; } = null!;
+    public ICommand PropositionCommand { get; private set; } = null!;
+    public ICommand AvertirCommand { get; private set; } = null!;
+    private string _messageAttente = "";
+    public string MessageAttente { get => _messageAttente; private set => Changer(ref _messageAttente, value); }
+    private void MajRecherche()
+    {
+        OnPropertyChanged(nameof(AucuneOffre)); OnPropertyChanged(nameof(AOffres));
+        MessageAttente = "";
+    }
+
+    private void Proposition(PropositionItem p)
+    {
+        if (p.Arrivee != null) { _arrivee = Agences.FirstOrDefault(a => a.Id == p.Arrivee.Id); OnPropertyChanged(nameof(VilleArrivee)); }
+        _jour = p.Jour.Date;
+        OnPropertyChanged(nameof(JourTexte));
+        Rechercher();
+    }
+
+    private Ligne? LigneRecherchee => VilleDepart == null || VilleArrivee == null ? null
+        : Destinations.Select(d => d.Ligne).FirstOrDefault(l => l.AgenceDepartId == VilleDepart.Id && l.AgenceArriveeId == VilleArrivee.Id);
+
+    /// <summary>>>> LISTE D'ATTENTE : prévenu(e) dès qu'un départ est ajouté ce jour-là (aucun départ).</summary>
+    private void Avertir()
+    {
+        if (Session.Client == null || LigneRecherchee is not Ligne ligne) return;
+        MessageAttente = Session.Attente.Inscrire(Session.Client.Id, null, ligne.Id, _jour, false, DateTime.Now)
+            ?? Langue.T("C'est noté : vous serez prévenu(e) (notification et e-mail) dès qu'un départ est ajouté ce jour-là.", "Done: you will be notified as soon as a trip is added that day.");
+    }
+
+    /// <summary>>>> LISTE D'ATTENTE : départ complet. Gratuit ; une place libérée est gardée 15 min pour le premier inscrit.</summary>
+    private void InscrireAttente(OffreItem o)
+    {
+        if (Session.Client == null) return;
+        var r1 = System.Windows.MessageBox.Show(
+            $"Le départ de {o.Heure} est complet.\n\nVous inscrire en liste d'attente ? C'est gratuit : si une place se libère, elle vous est gardée 15 minutes et vous êtes prévenu(e) par notification et par e-mail.",
+            "Liste d'attente", System.Windows.MessageBoxButton.YesNo, System.Windows.MessageBoxImage.Question);
+        if (r1 != System.Windows.MessageBoxResult.Yes) return;
+        var r2 = System.Windows.MessageBox.Show(
+            "Si aucune place ne se libère, voulez-vous qu'une place vous soit gardée sur le prochain départ qui a des places ?\n(Vous recevrez seulement la demande de paiement.)",
+            "Liste d'attente", System.Windows.MessageBoxButton.YesNo, System.Windows.MessageBoxImage.Question);
+        MessageAttente = Session.Attente.Inscrire(Session.Client.Id, o.Depart.Id, o.Depart.LigneId, o.Depart.DateHeure, r2 == System.Windows.MessageBoxResult.Yes, DateTime.Now)
+            ?? Langue.T($"Vous êtes inscrit(e) en liste d'attente pour le départ de {o.Heure}.", $"You are on the waiting list for the {o.Heure} trip.");
     }
 
     // ---------------- 2. Sièges + passagers ----------------
@@ -255,8 +366,17 @@ public class ClientViewModel : ViewModelBase
         Colonnes = PlanDuCar.Colonnes(o.Depart.Vehicule!);
         Sieges.Clear();
         foreach (var c in PlanDuCar.Cases(o.Depart.Vehicule!)) Sieges.Add(new SiegeItem { Numero = c.Numero, EstAllee = c.EstAllee });
-        MettreAJourSieges();
         MessageSieges = "";
+        // Liste d'attente : une place gardée pour ce client sur ce départ est déjà à lui (il n'a plus qu'à payer)
+        foreach (var p in Session.Departs.Places(o.Depart.Id).Where(p => p.Statut == StatutPlace.Verrouille && p.VerrouilleePar == Verrou && p.VerrouilleeJusqua > DateTime.Now))
+        {
+            var passager = new PassagerItem(p.Numero, RecalculerTotal) { Telephone = Session.Client!.Telephone };
+            if (Passagers.Count == 0) { passager.Nom = Session.Client.Nom; passager.Cni = Session.Client.Cni; }
+            Passagers.Add(passager);
+            _finVerrou = p.VerrouilleeJusqua;
+            MessageSieges = Langue.T($"Le siège {p.Numero:00} vous est gardé (liste d'attente) : il ne reste plus qu'à payer.", $"Seat {p.Numero:00} is held for you (waiting list): you just have to pay.");
+        }
+        MettreAJourSieges();
         OnPropertyChanged(nameof(TitreOffre));
         Etape = 2;
         RecalculerTotal();
@@ -319,7 +439,7 @@ public class ClientViewModel : ViewModelBase
 
     private void TicTac()
     {
-        if (_prochain != null) OnPropertyChanged(nameof(ProchainCompteARebours));
+        if (_prochain != null && DateTime.Now.Second == 0) { OnPropertyChanged(nameof(ProchainCompteARebours)); OnPropertyChanged(nameof(ProchainJour)); }
         if (_finVerrou is not DateTime fin) { CompteARebours = ""; return; }
         var reste = fin - DateTime.Now;
         if (reste <= TimeSpan.Zero)
@@ -348,49 +468,30 @@ public class ClientViewModel : ViewModelBase
     public ICommand RetourSiegesCommand { get; }
     public ICommand PayerCommand { get; }
 
-    public int Total
-    {
-        get
-        {
-            if (Offre == null) return 0;
-            int prix = Tarifs.PrixBillet(Offre.Depart.Ligne!, Offre.Depart.Classe);
-            int fidelite = Session.Client == null ? 0 : Tarifs.RemiseFidelite(Session.Clients.Points(Session.Client.Id));
-            return Tarifs.PrixRemise(prix, Tarifs.PourcentRemise(_promo?.Pourcent ?? 0, fidelite)) * Passagers.Count;
-        }
-    }
+    /// <summary>
+    /// Le total : chaque billet avec la promotion en cours, puis la fidélité sur le billet du client
+    /// (-50 % au palier 1, gratuit au palier 2). Tout est automatique : plus de code promo à saisir.
+    /// </summary>
+    public int Total => Offre == null || Passagers.Count == 0 ? 0 : PrixApresPromo * Passagers.Count - RemiseFidelite;
+    public int PrixNormal => Offre == null ? 0 : Tarifs.PrixBillet(Offre.Depart.Ligne!, Offre.Depart.Classe);
+    public int PrixApresPromo => Tarifs.PrixRemise(PrixNormal, _promo?.Pourcent ?? 0);
+    private int _remiseFidelitePourcent;
+    public int RemiseFidelite => Passagers.Count == 0 ? 0 : PrixApresPromo - Tarifs.PrixRemise(PrixApresPromo, _remiseFidelitePourcent);
 
-    // Code promo saisi au paiement (vérifié en direct : ligne, classe, dates)
     private Promotion? _promo;
-    private string _codePromo = "", _messagePromo = "";
-    public string CodePromo { get => _codePromo; set { if (Changer(ref _codePromo, value)) VerifierPromo(); } }
+    private string _messagePromo = "";
     public string MessagePromo { get => _messagePromo; private set => Changer(ref _messagePromo, value); }
-    /// <summary>Sans code : la meilleure promotion en cours s'applique toute seule. La réduction fidélité s'ajoute (voir Tarifs).</summary>
+    /// <summary>La meilleure promotion en cours pour ce voyage, et la réduction fidélité du client : appliquées toutes seules.</summary>
     private void VerifierPromo()
     {
-        _promo = null;
-        MessagePromo = "";
-        if (Offre != null)
-        {
-            string code = CodePromo.Trim();
-            if (code == "")
-            {
-                _promo = Session.Communication.PromoAuto(Offre.Depart, DateTime.Now);
-                if (_promo != null) MessagePromo = Langue.T($"Promotion « {_promo.Libelle} » appliquée : -{_promo.Pourcent} %", $"Promotion “{_promo.Libelle}” applied: -{_promo.Pourcent} %");
-            }
-            else if (code.Length >= 4)
-            {
-                var (promo, erreur) = Session.Communication.Verifier(code, Offre.Depart, DateTime.Now);
-                _promo = promo;
-                MessagePromo = promo != null ? Langue.T($"Code accepté : -{promo.Pourcent} %", $"Code accepted: -{promo.Pourcent} %") : erreur ?? "";
-            }
-        }
-        if (Session.Client != null)
-        {
-            int points = Session.Clients.Points(Session.Client.Id);
-            int fid = Tarifs.RemiseFidelite(points);
-            if (fid > 0) MessagePromo = (MessagePromo == "" ? "" : MessagePromo + " · ")
-                + Langue.T($"Fidélité {Tarifs.Niveau(points)} : -{fid} %", $"Loyalty {Tarifs.Niveau(points)}: -{fid} %");
-        }
+        _promo = Offre == null ? null : Session.Communication.PromoAuto(Offre.Depart, DateTime.Now);
+        int points = Session.Client == null ? 0 : Session.Clients.Points(Session.Client.Id);
+        _remiseFidelitePourcent = Tarifs.RemiseFidelite(points, _regles);
+        var morceaux = new List<string>();
+        if (_promo != null) morceaux.Add(Langue.T($"Promotion « {_promo.Libelle} » : -{_promo.Pourcent} %", $"Promotion “{_promo.Libelle}”: -{_promo.Pourcent} %"));
+        if (_remiseFidelitePourcent == 100) morceaux.Add(Langue.T($"Bonne nouvelle : vous avez {points} points, ce voyage est gratuit.", $"Good news: you have {points} points, this trip is free."));
+        else if (_remiseFidelitePourcent > 0) morceaux.Add(Langue.T($"Bonne nouvelle : vous avez {points} points, ce voyage est à -{_remiseFidelitePourcent} %.", $"Good news: you have {points} points, this trip is -{_remiseFidelitePourcent} %."));
+        MessagePromo = string.Join("\n", morceaux);
         RecalculerTotal();
     }
 
@@ -399,9 +500,21 @@ public class ClientViewModel : ViewModelBase
     public bool APromos => Promos != "";
     public string TotalTexte => Tarifs.Fcfa(Total);
     public string Recapitulatif => Offre == null ? "" : Langue.T($"{Passagers.Count} billet(s) · sièges ", $"{Passagers.Count} ticket(s) · seats ") + string.Join(", ", Passagers.Select(p => p.Siege.ToString("00")));
+    // Le récapitulatif du paiement, ligne par ligne
+    public string LigneBillets => $"{Passagers.Count} billet(s) × {Tarifs.Fcfa(PrixNormal)}";
+    public string MontantBillets => Tarifs.Fcfa(PrixNormal * Passagers.Count);
+    public bool APromo => _promo != null && Passagers.Count > 0;
+    public string LignePromo => _promo == null ? "" : $"Promo « {_promo.Libelle} » -{_promo.Pourcent} %";
+    public string MontantPromo => "-" + Tarifs.Fcfa((PrixNormal - PrixApresPromo) * Passagers.Count);
+    public bool AFidelite => RemiseFidelite > 0;
+    public string LigneFidelite => _remiseFidelitePourcent == 100 ? Langue.T("Fidélité · voyage gratuit", "Loyalty · free trip") : Langue.T($"Fidélité -{_remiseFidelitePourcent} %", $"Loyalty -{_remiseFidelitePourcent} %");
+    public string MontantFidelite => "-" + Tarifs.Fcfa(RemiseFidelite);
     private void RecalculerTotal()
     {
-        foreach (var n in new[] { nameof(Total), nameof(TotalTexte), nameof(Recapitulatif) }) OnPropertyChanged(n);
+        foreach (var n in new[] { nameof(Total), nameof(TotalTexte), nameof(Recapitulatif), nameof(PrixNormal), nameof(PrixApresPromo), nameof(RemiseFidelite),
+                                  nameof(LigneBillets), nameof(MontantBillets), nameof(APromo), nameof(LignePromo), nameof(MontantPromo),
+                                  nameof(AFidelite), nameof(LigneFidelite), nameof(MontantFidelite) })
+            OnPropertyChanged(n);
     }
 
     private MoyenPaiement _moyen = MoyenPaiement.OrangeMoney;
@@ -444,7 +557,7 @@ public class ClientViewModel : ViewModelBase
         var client = Session.Client!;
         var demande = new VenteDemande(Offre.Depart.Id, null, _moyen, "EnLigne",
             Passagers.Select(p => new PassagerDemande(p.Siege, p.Nom, p.Telephone, p.Cni, Array.Empty<double>())).ToList(),
-            ProprietaireVerrou: Verrou, ClientId: client.Id, CodePromo: _promo?.Code);
+            ProprietaireVerrou: Verrou, ClientId: client.Id);
         var resultat = Session.Vente.Vendre(demande, DateTime.Now);
         PaiementEnCours = false;
         if (!resultat.Ok) { MessagePaiement = resultat.Erreur; return; }
@@ -456,7 +569,6 @@ public class ClientViewModel : ViewModelBase
         Passagers.Clear();
         _finVerrou = null;
         CompteARebours = "";
-        CodePromo = "";
         Etape = 4;
         ChargerMesVoyages();
         TelechargerAchat();
@@ -495,30 +607,70 @@ public class ClientViewModel : ViewModelBase
     public ICommand BilletProchainCommand { get; }
 
     public List<DestinationItem> Destinations { get; }
+    /// <summary>Les villes desservies (boutons de la page de connexion).</summary>
+    public List<string> VillesDestination => Destinations.Select(d => d.Ligne.Destination).Distinct().OrderBy(v => v).ToList();
     public string Bonjour => Session.Client == null ? "" : Langue.T("Bonjour ", "Hello ") + Session.Client.Nom.Split(' ')[0];
 
     private MonVoyageItem? _prochain;
+    private Depart? _departProchain;
     public bool AProchainVoyage => _prochain != null;
     public bool SansProchainVoyage => _prochain == null;
     public string ProchainTrajet => _prochain?.Trajet ?? "";
     public string ProchainQuand => _prochain?.Quand ?? "";
+    // Le prochain voyage présenté comme un billet : heure et gare de départ, heure et gare d'arrivée
+    public string ProchainHeureDepart => _prochain?.Voyage.Depart.ToString("HH:mm") ?? "";
+    public string ProchainHeureArrivee => _departProchain?.Ligne == null ? "" : _departProchain.DateHeure.AddMinutes(_departProchain.Ligne.DureeMinutes).ToString("HH:mm");
+    public string ProchainOrigine => _departProchain?.Ligne?.Origine ?? "";
+    public string ProchainDestination => _departProchain?.Ligne?.Destination ?? "";
+    public string ProchainDuree => _departProchain?.Ligne == null ? "" : $"{_departProchain.Ligne.DureeMinutes / 60} h {_departProchain.Ligne.DureeMinutes % 60:00}";
+    public string ProchainJour => _prochain == null ? "" : _prochain.Voyage.Depart.ToString("dddd d MMMM") + " · " + ProchainCompteARebours;
+    public string ProchainSieges => _prochain == null ? "" : string.Join(", ", BilletsProchain.Select(v => v.Voyage.Siege.ToString("00")));
+    public string ProchainClasse => _prochain?.Voyage.Classe == Classe.Vip ? "VIP" : "Standard";
+    public string ProchainCar => _departProchain?.Vehicule?.Immatriculation ?? "";
+    public string ProchainBillet => _prochain?.Voyage.Numero ?? "";
+    public string ProchainEtat => _prochain == null ? "" : _prochain.Voyage.Confirmee ? Langue.T("Payé", "Paid") : Langue.T("À confirmer au guichet", "To confirm at the counter");
+    public bool ProchainAnnulable => _prochain?.PeutAnnuler == true;
+    private IEnumerable<MonVoyageItem> BilletsProchain => _prochain == null ? Enumerable.Empty<MonVoyageItem>()
+        : MesVoyages.Where(v => v.Voyage.DepartId == _prochain.Voyage.DepartId && v.Voyage.Statut == StatutBillet.Valide);
     public string ProchainDetail => _prochain == null ? "" :
-        $"{MesVoyages.Count(v => v.AVenir && v.Voyage.DepartId == _prochain.Voyage.DepartId && v.Voyage.Statut == StatutBillet.Valide)}" + Langue.T(" billet(s) · siège(s) ", " ticket(s) · seat(s) ") +
-        string.Join(", ", MesVoyages.Where(v => v.Voyage.DepartId == _prochain.Voyage.DepartId && v.Voyage.Statut == StatutBillet.Valide).Select(v => v.Voyage.Siege.ToString("00"))) +
-        " · code(s) d'embarquement : " +
-        string.Join(", ", MesVoyages.Where(v => v.Voyage.DepartId == _prochain.Voyage.DepartId && v.Voyage.Statut == StatutBillet.Valide).Select(v => v.Voyage.CodeEmbarquement));
+        $"{BilletsProchain.Count()}" + Langue.T(" billet(s) · code(s) d'embarquement : ", " ticket(s) · boarding code(s): ") + string.Join(", ", BilletsProchain.Select(v => v.Voyage.CodeEmbarquement));
     public string ProchainCompteARebours
     {
         get
         {
             if (_prochain == null) return "";
             var reste = _prochain.Voyage.Depart - DateTime.Now;
-            if (reste <= TimeSpan.Zero) return Langue.T("Départ en cours", "Departing now");
-            return reste.TotalDays >= 1 ? Langue.T($"Départ dans {(int)reste.TotalDays} j {reste.Hours} h", $"Departs in {(int)reste.TotalDays} d {reste.Hours} h")
-                 : reste.TotalHours >= 1 ? Langue.T($"Départ dans {(int)reste.TotalHours} h {reste.Minutes:00}", $"Departs in {(int)reste.TotalHours} h {reste.Minutes:00}")
-                 : Langue.T($"Départ dans {reste.Minutes} min : présentez-vous à l'embarquement", $"Departs in {reste.Minutes} min: please go to boarding");
+            if (reste <= TimeSpan.Zero) return Langue.T("départ en cours", "departing now");
+            return reste.TotalDays >= 1 ? Langue.T($"dans {(int)reste.TotalDays} j {reste.Hours} h", $"in {(int)reste.TotalDays} d {reste.Hours} h")
+                 : reste.TotalHours >= 1 ? Langue.T($"dans {(int)reste.TotalHours} h {reste.Minutes:00}", $"in {(int)reste.TotalHours} h {reste.Minutes:00}")
+                 : Langue.T($"dans {reste.Minutes} min : présentez-vous à l'embarquement", $"in {reste.Minutes} min: please go to boarding");
         }
     }
+    public ICommand AnnulerProchainCommand { get; private set; } = null!;
+    public ICommand VoirDepartsCommand { get; private set; } = null!;
+    public ICommand ReprendreTrajetCommand { get; private set; } = null!;
+
+    /// <summary>Les 3 derniers voyages passés, avec les points gagnés.</summary>
+    public List<MonVoyageItem> DerniersVoyages => MesVoyages.Where(v => !v.AVenir).GroupBy(v => v.Voyage.ReservationId).Select(g => g.First())
+        .OrderByDescending(v => v.Voyage.Depart).Take(3).ToList();
+    public bool ADerniersVoyages => DerniersVoyages.Count > 0;
+    public string PointsParVoyage => $"+{_regles.FidelitePointsParVoyage} pts";
+    /// <summary>« Votre dernier trajet : Douala → Yaoundé » (pour le reprendre en un clic).</summary>
+    public string DernierTrajet => MesVoyages.OrderByDescending(v => v.Voyage.Depart).FirstOrDefault()?.Voyage.Trajet ?? "";
+    public bool ADernierTrajet => DernierTrajet != "";
+    public string Aujourdhui => DateTime.Today.ToString("dddd d MMMM");
+    /// <summary>Les gares de l'agence (vraies données), affichées sur l'accueil.</summary>
+    public string Gares => string.Join("\n", Agences.Select(a => $"{a.Nom} · {a.Ville}"));
+
+    private void ReprendreTrajet()
+    {
+        var dernier = MesVoyages.OrderByDescending(v => v.Voyage.Depart).FirstOrDefault();
+        var depart = dernier == null ? null : Session.Departs.ParId(dernier.Voyage.DepartId);
+        if (depart == null) return;
+        var ligne = Destinations.FirstOrDefault(d => d.Ligne.Id == depart.LigneId);
+        if (ligne != null) ChoisirDestination(ligne);
+    }
+
     public int BilletsAVenir => MesVoyages.Count(v => v.PeutTelecharger);
 
     public List<string> BonASavoir => new()
@@ -549,8 +701,13 @@ public class ClientViewModel : ViewModelBase
     private void MettreAJourAccueil()
     {
         _prochain = MesVoyages.Where(v => v.PeutTelecharger).OrderBy(v => v.Voyage.Depart).FirstOrDefault();
+        _departProchain = _prochain == null ? null : Session.Departs.ParId(_prochain.Voyage.DepartId);
         foreach (var n in new[] { nameof(AProchainVoyage), nameof(SansProchainVoyage), nameof(ProchainTrajet), nameof(ProchainQuand),
-                                  nameof(ProchainDetail), nameof(ProchainCompteARebours), nameof(BilletsAVenir), nameof(Bonjour) })
+                                  nameof(ProchainDetail), nameof(ProchainCompteARebours), nameof(BilletsAVenir), nameof(Bonjour),
+                                  nameof(ProchainHeureDepart), nameof(ProchainHeureArrivee), nameof(ProchainOrigine), nameof(ProchainDestination),
+                                  nameof(ProchainDuree), nameof(ProchainJour), nameof(ProchainSieges), nameof(ProchainClasse), nameof(ProchainCar),
+                                  nameof(ProchainBillet), nameof(ProchainEtat), nameof(ProchainAnnulable),
+                                  nameof(DerniersVoyages), nameof(ADerniersVoyages), nameof(DernierTrajet), nameof(ADernierTrajet) })
             OnPropertyChanged(n);
     }
 
@@ -562,12 +719,18 @@ public class ClientViewModel : ViewModelBase
     public ICommand TelechargerCommand { get; }
     public bool AucunVoyage => MesVoyages.Count == 0;
 
-    /// <summary>Fidélité : 1 point par tranche de 1 000 FCFA de billets utilisés ou à venir (pas les annulés).</summary>
-    public int Points => Tarifs.Points(MesVoyages.Where(v => v.Voyage.Statut != StatutBillet.Annule).Sum(v => v.Voyage.Prix));
-    public string Niveau => Tarifs.Niveau(Points);
-    public string ProchainNiveau => Points >= Tarifs.SeuilOr ? Langue.T("Niveau maximum atteint : -10 % sur chaque billet.", "Top level reached: -10 % on every ticket.")
-        : Langue.T($"Encore {(Points >= Tarifs.SeuilArgent ? Tarifs.SeuilOr : Tarifs.SeuilArgent) - Points} points pour le niveau {(Points >= Tarifs.SeuilArgent ? "OR (-10 %)" : "ARGENT (-5 %)")}.",
-                   $"{(Points >= Tarifs.SeuilArgent ? Tarifs.SeuilOr : Tarifs.SeuilArgent) - Points} more points to reach {(Points >= Tarifs.SeuilArgent ? "GOLD (-10 %)" : "SILVER (-5 %)")}.");
+    /// <summary>Fidélité : 5 points par voyage payé ; -50 % à 20 points ; voyage gratuit à 40 points, puis retour à 0.</summary>
+    private int _points;
+    public int Points => _points;
+    public string ProchainNiveau => Langue.T(Tarifs.MessageFidelite(Points, _regles), Tarifs.MessageFidelite(Points, _regles));
+    public int PalierReduction => _regles.FidelitePalierReduction;
+    public int PalierGratuit => _regles.FidelitePalierGratuit;
+    public string ReglesFidelite => Langue.T(
+        $"{_regles.FidelitePointsParVoyage} points à chaque voyage payé. À {_regles.FidelitePalierReduction} points, votre voyage suivant est à -{_regles.FidelitePourcentReduction} %. À {_regles.FidelitePalierGratuit} points, votre voyage suivant est gratuit, puis le compteur repart à 0. Rien à saisir : la réduction s'applique toute seule, en ligne comme au guichet.",
+        $"{_regles.FidelitePointsParVoyage} points for every paid trip. At {_regles.FidelitePalierReduction} points, your next trip is -{_regles.FidelitePourcentReduction} %. At {_regles.FidelitePalierGratuit} points, your next trip is free, then the counter goes back to 0. Nothing to type: the discount applies automatically.");
+    /// <summary>La jauge : une case par voyage du cycle (avant le voyage gratuit), remplie ou non.</summary>
+    public List<bool> CasesFidelite => Enumerable.Range(1, Math.Max(1, _regles.FidelitePalierGratuit / Math.Max(1, _regles.FidelitePointsParVoyage)))
+        .Select(i => i * _regles.FidelitePointsParVoyage <= Points).ToList();
     public int NombreVoyages => MesVoyages.Count(v => v.Voyage.Statut == StatutBillet.Utilise);
 
     private void ChargerMesVoyages()
@@ -576,7 +739,8 @@ public class ClientViewModel : ViewModelBase
         if (Session.Client == null) { MettreAJourAccueil(); return; }
         foreach (var v in Session.Clients.MesVoyages(Session.Client.Id).OrderByDescending(v => v.Depart > DateTime.Now).ThenBy(v => Math.Abs((v.Depart - DateTime.Now).Ticks)))
             MesVoyages.Add(new MonVoyageItem(v));
-        foreach (var n in new[] { nameof(AucunVoyage), nameof(Points), nameof(Niveau), nameof(ProchainNiveau), nameof(NombreVoyages) }) OnPropertyChanged(n);
+        _points = Session.Clients.Points(Session.Client.Id);
+        foreach (var n in new[] { nameof(AucunVoyage), nameof(Points), nameof(ProchainNiveau), nameof(CasesFidelite), nameof(NombreVoyages) }) OnPropertyChanged(n);
         MettreAJourAccueil();
     }
 

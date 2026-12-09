@@ -54,13 +54,14 @@ public class DepotDeparts
     private readonly BaseDeDonnees _db;
     public DepotDeparts(BaseDeDonnees db) => _db = db;
 
-    private const string SelectDepart = """
+    internal const string SelectDepart = """
         SELECT d.Id, d.LigneId, d.AgenceId, d.VehiculeId, d.ChauffeurId, d.DateHeure, d.Vague, d.Statut, d.SeuilAlerte,
                l.PrixStandard, l.PrixVip, l.DureeMinutes, ao.Nom, ao.Code, ad.Nom, ad.Code, ao.Ville, ad.Ville,
                v.Immatriculation, v.Modele, v.Classe, v.Capacite, ch.Nom,
                (SELECT COUNT(*) FROM PlacesDepart p WHERE p.DepartId = d.Id AND p.Statut <> 0),
                IFNULL(d.Lettre, ''),
-               (SELECT COUNT(*) FROM Billets b WHERE b.DepartId = d.Id AND b.Statut = 1)
+               (SELECT COUNT(*) FROM Billets b WHERE b.DepartId = d.Id AND b.Statut = 1),
+               d.ParLe, d.ArriveLe, l.DistanceKm
         FROM Departs d
         JOIN Lignes l ON l.Id = d.LigneId
         JOIN Agences ao ON ao.Id = l.AgenceDepartId
@@ -120,7 +121,8 @@ public class DepotDeparts
                 Ligne = new Ligne
                 {
                     Id = r.GetInt32(1), PrixStandard = r.GetInt32(9), PrixVip = r.GetInt32(10), DureeMinutes = r.GetInt32(11),
-                    Origine = r.GetString(16), CodeOrigine = r.GetString(13), Destination = r.GetString(17), CodeDestination = r.GetString(15)
+                    Origine = r.GetString(16), CodeOrigine = r.GetString(13), Destination = r.GetString(17), CodeDestination = r.GetString(15),
+                    DistanceKm = r.GetInt32(28)
                 },
                 Vehicule = new Vehicule
                 {
@@ -130,7 +132,9 @@ public class DepotDeparts
                 NomChauffeur = r.GetString(22),
                 PlacesOccupees = r.GetInt32(23),
                 Lettre = r.GetString(24),
-                Embarques = r.GetInt32(25)
+                Embarques = r.GetInt32(25),
+                ParLe = r.IsDBNull(26) ? null : Date(r.GetString(26)),
+                ArriveLe = r.IsDBNull(27) ? null : Date(r.GetString(27))
             });
         }
         return liste;
@@ -177,6 +181,12 @@ public class DepotParametres
                 case nameof(Parametres.FraisBagageExcedent): p.FraisBagageExcedent = v; break;
                 case nameof(Parametres.PenaliteReportPourcent): p.PenaliteReportPourcent = v; break;
                 case nameof(Parametres.RemboursementPourcent): p.RemboursementPourcent = v; break;
+                case nameof(Parametres.FidelitePointsParVoyage): p.FidelitePointsParVoyage = v; break;
+                case nameof(Parametres.FidelitePalierReduction): p.FidelitePalierReduction = v; break;
+                case nameof(Parametres.FidelitePourcentReduction): p.FidelitePourcentReduction = v; break;
+                case nameof(Parametres.FidelitePalierGratuit): p.FidelitePalierGratuit = v; break;
+                case nameof(Parametres.ColisForfait): p.ColisForfait = v; break;
+                case nameof(Parametres.ColisPrixKg): p.ColisPrixKg = v; break;
             }
         }
         return p;
@@ -189,7 +199,10 @@ public class DepotParametres
         {
             (nameof(p.DureeVerrouMinutes), p.DureeVerrouMinutes), (nameof(p.FranchiseBagageKg), p.FranchiseBagageKg),
             (nameof(p.FraisBagageExcedent), p.FraisBagageExcedent), (nameof(p.PenaliteReportPourcent), p.PenaliteReportPourcent),
-            (nameof(p.RemboursementPourcent), p.RemboursementPourcent)
+            (nameof(p.RemboursementPourcent), p.RemboursementPourcent),
+            (nameof(p.FidelitePointsParVoyage), p.FidelitePointsParVoyage), (nameof(p.FidelitePalierReduction), p.FidelitePalierReduction),
+            (nameof(p.FidelitePourcentReduction), p.FidelitePourcentReduction), (nameof(p.FidelitePalierGratuit), p.FidelitePalierGratuit),
+            (nameof(p.ColisForfait), p.ColisForfait), (nameof(p.ColisPrixKg), p.ColisPrixKg)
         })
             Executer(c, "REPLACE INTO Parametres (Cle, Valeur) VALUES ($c, $v)", null, ("$c", cle), ("$v", valeur));
     }

@@ -5,6 +5,28 @@
         Title="TransGest — Espace voyageur" Width="1320" Height="860" MinWidth="1050" MinHeight="680"
         WindowStartupLocation="CenterScreen" Background="{StaticResource Fond}" FontFamily="Segoe UI">
 
+    <!-- Page de connexion : le voyageur marche avec sa valise et monte dans le car (en boucle, toutes les 5 secondes) -->
+    <Window.Triggers>
+        <EventTrigger RoutedEvent="Window.Loaded">
+            <BeginStoryboard>
+                <Storyboard>
+                    <DoubleAnimationUsingKeyFrames Storyboard.TargetName="VoyageurX" Storyboard.TargetProperty="X" RepeatBehavior="Forever">
+                        <LinearDoubleKeyFrame KeyTime="0:0:0" Value="0" /><LinearDoubleKeyFrame KeyTime="0:0:3.5" Value="300" />
+                        <LinearDoubleKeyFrame KeyTime="0:0:4" Value="318" /><LinearDoubleKeyFrame KeyTime="0:0:5" Value="318" />
+                    </DoubleAnimationUsingKeyFrames>
+                    <DoubleAnimationUsingKeyFrames Storyboard.TargetName="Voyageur" Storyboard.TargetProperty="Opacity" RepeatBehavior="Forever">
+                        <LinearDoubleKeyFrame KeyTime="0:0:0" Value="0" /><LinearDoubleKeyFrame KeyTime="0:0:0.4" Value="1" />
+                        <LinearDoubleKeyFrame KeyTime="0:0:3.5" Value="1" /><LinearDoubleKeyFrame KeyTime="0:0:4" Value="0" /><LinearDoubleKeyFrame KeyTime="0:0:5" Value="0" />
+                    </DoubleAnimationUsingKeyFrames>
+                    <DoubleAnimation Storyboard.TargetName="JambeA" Storyboard.TargetProperty="Angle" From="16" To="-16" Duration="0:0:0.55" AutoReverse="True" RepeatBehavior="Forever" />
+                    <DoubleAnimation Storyboard.TargetName="JambeB" Storyboard.TargetProperty="Angle" From="-16" To="16" Duration="0:0:0.55" AutoReverse="True" RepeatBehavior="Forever" />
+                    <DoubleAnimation Storyboard.TargetName="Bras" Storyboard.TargetProperty="Angle" From="-14" To="14" Duration="0:0:0.55" AutoReverse="True" RepeatBehavior="Forever" />
+                    <DoubleAnimation Storyboard.TargetName="Pas" Storyboard.TargetProperty="Y" From="0" To="-2" Duration="0:0:0.275" AutoReverse="True" RepeatBehavior="Forever" />
+                </Storyboard>
+            </BeginStoryboard>
+        </EventTrigger>
+    </Window.Triggers>
+
     <Grid>
         <!-- ================= PAS CONNECTÉ : présentation + connexion / création de compte ================= -->
         <Grid Visibility="{Binding NonConnecte, Converter={StaticResource BoolVersVisible}}">
@@ -62,23 +84,92 @@
                         </StackPanel>
                     </UniformGrid>
 
-                    <!-- Nos lignes -->
-                    <TextBlock Text="NOS LIGNES" Style="{StaticResource Etiquette}" />
-                    <ItemsControl ItemsSource="{Binding Destinations}" MaxWidth="640" HorizontalAlignment="Left">
-                        <ItemsControl.ItemsPanel>
-                            <ItemsPanelTemplate><UniformGrid Columns="2" /></ItemsPanelTemplate>
-                        </ItemsControl.ItemsPanel>
-                        <ItemsControl.ItemTemplate>
-                            <DataTemplate>
-                                <Border BorderBrush="{StaticResource Bordure}" BorderThickness="0,0,0,1" Padding="0,9" Margin="0,0,24,0">
-                                    <DockPanel>
-                                        <TextBlock Text="{Binding Prix}" FontFamily="{StaticResource Mono}" FontWeight="Bold" Foreground="{StaticResource Ambre}" DockPanel.Dock="Right" />
-                                        <TextBlock Text="{Binding Titre}" Foreground="{StaticResource Texte}" />
-                                    </DockPanel>
-                                </Border>
-                            </DataTemplate>
-                        </ItemsControl.ItemTemplate>
-                    </ItemsControl>
+                    <!-- Le voyageur qui monte dans le car : cliquez une ville, elle s'affiche sur le car -->
+                    <Border MaxWidth="640" HorizontalAlignment="Left" Background="{StaticResource Panneau}" BorderBrush="{StaticResource Bordure}" BorderThickness="1" CornerRadius="16">
+                        <StackPanel>
+                            <Border Height="210" CornerRadius="16,16,0,0" ClipToBounds="True">
+                                <Border.Background>
+                                    <LinearGradientBrush StartPoint="0,0" EndPoint="0,1"><GradientStop Color="#F7F9FD" Offset="0" /><GradientStop Color="#EDF1F8" Offset="1" /></LinearGradientBrush>
+                                </Border.Background>
+                                <Canvas Width="640" Height="210" HorizontalAlignment="Left" ClipToBounds="True">
+                                    <Rectangle Canvas.Left="0" Canvas.Top="96" Width="640" Height="80">
+                                        <Rectangle.Fill>
+                                            <DrawingBrush TileMode="Tile" Viewport="0,0,480,80" ViewportUnits="Absolute" Viewbox="0,0,480,80" ViewboxUnits="Absolute">
+                                                <DrawingBrush.Drawing>
+                                                    <GeometryDrawing Brush="#DFE5F0" Geometry="M0,80 V60 H40 V44 H70 V56 H96 V26 H124 V50 H150 V64 H200 V34 H214 V20 H228 V34 H246 V58 H300 V46 H336 V66 H380 V38 H420 V52 H452 V62 H480 V80 Z" />
+                                                </DrawingBrush.Drawing>
+                                            </DrawingBrush>
+                                        </Rectangle.Fill>
+                                    </Rectangle>
+                                    <Rectangle Canvas.Left="0" Canvas.Top="176" Width="640" Height="4" Fill="#C9D2E1" />
+                                    <Rectangle Canvas.Left="0" Canvas.Top="180" Width="640" Height="30" Fill="#E4E8F0" />
+
+                                    <!-- le car à quai, porte avant ouverte, la destination en haut du pare-brise -->
+                                    <Canvas Canvas.Left="320" Canvas.Top="79" Width="300" Height="104">
+                                        <Canvas Width="300" Height="104">
+                                            <Canvas.RenderTransform><ScaleTransform ScaleX="-1" CenterX="150" /></Canvas.RenderTransform>
+                                            <Path Fill="#F8FAFC" Stroke="#CBD5E1" StrokeThickness="1" Data="M8,18 Q8,6 20,6 H236 Q256,6 268,22 L290,58 Q294,64 294,72 V80 Q294,86 288,86 H14 Q8,86 8,80 Z" />
+                                            <Path Fill="#1E293B" Data="M18,16 H238 Q248,16 254,26 L270,50 H18 Z" />
+                                            <Path Stroke="#F8FAFC" StrokeThickness="3" Data="M98,16 V50 M160,16 V50 M222,16 V50" />
+                                            <Rectangle Canvas.Left="8" Canvas.Top="60" Width="286" Height="6" Fill="{StaticResource Ambre}" />
+                                            <Rectangle Canvas.Left="284" Canvas.Top="68" Width="8" Height="4" RadiusX="2" RadiusY="2" Fill="#FBBF24" />
+                                            <Ellipse Canvas.Left="49" Canvas.Top="71" Width="30" Height="30" Fill="#111827" />
+                                            <Ellipse Canvas.Left="56" Canvas.Top="78" Width="16" Height="16" Fill="#9CA3AF" />
+                                            <Ellipse Canvas.Left="221" Canvas.Top="71" Width="30" Height="30" Fill="#111827" />
+                                            <Ellipse Canvas.Left="228" Canvas.Top="78" Width="16" Height="16" Fill="#9CA3AF" />
+                                        </Canvas>
+                                        <Rectangle Canvas.Left="58" Canvas.Top="20" Width="30" Height="66" RadiusX="2" RadiusY="2" Fill="#0B1220" Stroke="#CBD5E1" />
+                                        <Rectangle Canvas.Left="88" Canvas.Top="22" Width="5" Height="62" Fill="#94A3B8" />
+                                        <Border Canvas.Left="100" Canvas.Top="22" Width="80" Height="14" CornerRadius="2" Background="#0B1220">
+                                            <TextBlock x:Name="PanneauVille" Text="DOUALA" FontFamily="Consolas" FontSize="10" FontWeight="Bold" Foreground="#FBBF24"
+                                                       HorizontalAlignment="Center" VerticalAlignment="Center" />
+                                        </Border>
+                                    </Canvas>
+
+                                    <!-- le voyageur (silhouette sobre) : il marche jusqu'à la porte puis monte -->
+                                    <Viewbox x:Name="Voyageur" Canvas.Left="40" Canvas.Top="107" Width="66" Height="82" Opacity="0">
+                                        <Viewbox.RenderTransform><TranslateTransform x:Name="VoyageurX" /></Viewbox.RenderTransform>
+                                        <Canvas Width="120" Height="150">
+                                            <Canvas.RenderTransform>
+                                                <TransformGroup>
+                                                    <ScaleTransform ScaleX="-1" CenterX="60" />
+                                                    <TranslateTransform x:Name="Pas" />
+                                                </TransformGroup>
+                                            </Canvas.RenderTransform>
+                                            <Rectangle Canvas.Left="40" Canvas.Top="88" Width="11" Height="46" RadiusX="5.5" RadiusY="5.5" Fill="#334155">
+                                                <Rectangle.RenderTransform><RotateTransform x:Name="JambeB" CenterX="5.5" CenterY="0" /></Rectangle.RenderTransform>
+                                            </Rectangle>
+                                            <Rectangle Canvas.Left="46" Canvas.Top="88" Width="11" Height="46" RadiusX="5.5" RadiusY="5.5" Fill="#1E293B">
+                                                <Rectangle.RenderTransform><RotateTransform x:Name="JambeA" CenterX="5.5" CenterY="0" /></Rectangle.RenderTransform>
+                                            </Rectangle>
+                                            <Rectangle Canvas.Left="34" Canvas.Top="40" Width="30" Height="54" RadiusX="12" RadiusY="12" Fill="#1E293B" />
+                                            <Ellipse Canvas.Left="37" Canvas.Top="11" Width="26" Height="26" Fill="#334155" />
+                                            <Rectangle Canvas.Left="38" Canvas.Top="46" Width="9" Height="36" RadiusX="4.5" RadiusY="4.5" Fill="#334155">
+                                                <Rectangle.RenderTransform><RotateTransform x:Name="Bras" CenterX="4.5" CenterY="0" /></Rectangle.RenderTransform>
+                                            </Rectangle>
+                                            <Line X1="58" Y1="50" X2="86" Y2="80" Stroke="#1E293B" StrokeThickness="8" StrokeStartLineCap="Round" StrokeEndLineCap="Round" />
+                                            <Line X1="86" Y1="80" X2="86" Y2="64" Stroke="#64748B" StrokeThickness="3" StrokeStartLineCap="Round" StrokeEndLineCap="Round" />
+                                            <Rectangle Canvas.Left="80" Canvas.Top="82" Width="30" Height="44" RadiusX="5" RadiusY="5" Fill="{StaticResource Ambre}" />
+                                            <Line X1="80" Y1="96" X2="110" Y2="96" Stroke="#1E40AF" StrokeThickness="2" />
+                                            <Ellipse Canvas.Left="82" Canvas.Top="126" Width="8" Height="8" Fill="#111827" />
+                                            <Ellipse Canvas.Left="100" Canvas.Top="126" Width="8" Height="8" Fill="#111827" />
+                                        </Canvas>
+                                    </Viewbox>
+                                </Canvas>
+                            </Border>
+                            <WrapPanel Margin="18,12,18,14">
+                                <TextBlock Text="Où va-t-on ?" Foreground="{StaticResource Discret}" FontSize="13" VerticalAlignment="Center" Margin="0,0,10,8" />
+                                <ItemsControl ItemsSource="{Binding VillesDestination}">
+                                    <ItemsControl.ItemsPanel><ItemsPanelTemplate><WrapPanel /></ItemsPanelTemplate></ItemsControl.ItemsPanel>
+                                    <ItemsControl.ItemTemplate>
+                                        <DataTemplate>
+                                            <Button Content="{Binding}" Style="{StaticResource BoutonContour}" Height="34" Margin="0,0,8,8" Click="OnVilleClick" />
+                                        </DataTemplate>
+                                    </ItemsControl.ItemTemplate>
+                                </ItemsControl>
+                            </WrapPanel>
+                        </StackPanel>
+                    </Border>
                 </StackPanel>
 
                 <!-- Droite : la carte de connexion / création de compte -->
@@ -101,6 +192,9 @@
                             <TextBlock Text="Mot de passe" Foreground="{StaticResource Texte2}" FontWeight="SemiBold" FontSize="13" Margin="0,0,0,6" />
                             <PasswordBox x:Name="MotDePasseConnexion" Margin="0,0,0,18" KeyDown="OnConnexionKeyDown" />
                             <Button Content="Se connecter" Style="{StaticResource BoutonPrincipal}" Click="OnConnexionClick" />
+                            <Button HorizontalAlignment="Right" Margin="0,8,0,0" Cursor="Hand" Click="OnMotDePasseOublie" Background="Transparent" BorderThickness="0">
+                                <TextBlock Text="Mot de passe oublié ?" Foreground="{StaticResource Ambre}" FontWeight="SemiBold" TextDecorations="Underline" />
+                            </Button>
                             <Button Content="Créer mon compte voyageur" Style="{StaticResource BoutonContour}" Height="44" Margin="0,12,0,0"
                                     Command="{Binding BasculerInscriptionCommand}" />
                         </StackPanel>
@@ -163,129 +257,206 @@
             <Grid Margin="20">
                 <!-- ============ ACCUEIL ============ -->
                 <ScrollViewer x:Name="ZoneAccueil" VerticalScrollBarVisibility="Auto">
-                    <StackPanel MaxWidth="1180">
-                        <TextBlock Text="{Binding Bonjour}" FontSize="30" FontWeight="ExtraBold" Foreground="{StaticResource Texte}" />
-                        <TextBlock Text="Vos voyages TransGest entre Yaoundé, Douala et Bafoussam." FontSize="15" Foreground="{StaticResource Texte2}" Margin="0,2,0,20" />
-                        <Border Background="{StaticResource AmbreFonce}" BorderBrush="{StaticResource Ambre}" BorderThickness="1" CornerRadius="12" Padding="16,10" Margin="0,0,0,18"
-                                Visibility="{Binding APromos, Converter={StaticResource BoolVersVisible}}">
-                            <DockPanel>
-                                <Border Background="{StaticResource Ambre}" CornerRadius="6" Padding="8,2" Margin="0,0,12,0" VerticalAlignment="Center">
-                                    <TextBlock Text="PROMO" FontWeight="Bold" FontSize="11" Foreground="{StaticResource Fond}" />
-                                </Border>
-                                <TextBlock Text="{Binding Promos}" Foreground="{StaticResource Ambre}" FontWeight="SemiBold" TextWrapping="Wrap" VerticalAlignment="Center" />
+                    <Grid MaxWidth="1200">
+                        <Grid.ColumnDefinitions>
+                            <ColumnDefinition Width="*" />
+                            <ColumnDefinition Width="360" />
+                        </Grid.ColumnDefinitions>
+
+                        <StackPanel Margin="0,0,20,0">
+                            <DockPanel Margin="0,0,0,16">
+                                <Button DockPanel.Dock="Right" Content="+ Réserver un voyage" Style="{StaticResource BoutonPrincipal}" Height="42" VerticalAlignment="Bottom"
+                                        Command="{Binding AllerReserverCommand}" Visibility="{Binding AProchainVoyage, Converter={StaticResource BoolVersVisible}}" />
+                                <StackPanel>
+                                    <TextBlock Text="{Binding Bonjour}" FontSize="26" FontWeight="ExtraBold" Foreground="{StaticResource Texte}" />
+                                    <TextBlock Text="{Binding Aujourdhui}" FontSize="14" Foreground="{StaticResource Discret}" Margin="0,2,0,0" />
+                                </StackPanel>
                             </DockPanel>
-                        </Border>
 
-                        <Grid Margin="0,0,0,24">
-                            <Grid.ColumnDefinitions>
-                                <ColumnDefinition Width="2*" />
-                                <ColumnDefinition Width="*" />
-                            </Grid.ColumnDefinitions>
-
-                            <!-- Prochain voyage -->
-                            <Border Style="{StaticResource Carte}" Padding="24" Margin="0,0,16,0" BorderBrush="{StaticResource Ambre}">
-                                <Grid>
-                                    <StackPanel Visibility="{Binding AProchainVoyage, Converter={StaticResource BoolVersVisible}}">
-                                        <TextBlock Text="VOTRE PROCHAIN VOYAGE" Style="{StaticResource Etiquette}" Foreground="{StaticResource Ambre}" />
-                                        <TextBlock Text="{Binding ProchainTrajet}" FontSize="28" FontWeight="ExtraBold" Foreground="{StaticResource Texte}" />
-                                        <TextBlock Text="{Binding ProchainQuand}" FontSize="16" Foreground="{StaticResource Texte2}" Margin="0,2,0,0" />
-                                        <TextBlock Text="{Binding ProchainDetail}" FontSize="14" Foreground="{StaticResource Discret}" Margin="0,2,0,0" />
-                                        <Border Background="{StaticResource AmbreFonce}" CornerRadius="10" Padding="14,10" Margin="0,16,0,16" HorizontalAlignment="Left">
-                                            <TextBlock Text="{Binding ProchainCompteARebours}" FontFamily="{StaticResource Mono}" FontSize="18" FontWeight="Bold" Foreground="{StaticResource Ambre}" />
+                            <!-- Le prochain voyage, présenté comme un billet -->
+                            <Border Style="{StaticResource Carte}" Padding="22,20" Margin="0,0,0,16" Visibility="{Binding AProchainVoyage, Converter={StaticResource BoolVersVisible}}">
+                                <StackPanel>
+                                    <DockPanel>
+                                        <TextBlock DockPanel.Dock="Right" Text="{Binding ProchainJour}" FontSize="13" Foreground="{StaticResource Discret}" VerticalAlignment="Center" />
+                                        <TextBlock Text="VOTRE PROCHAIN VOYAGE" Style="{StaticResource Etiquette}" Foreground="{StaticResource Ambre}" VerticalAlignment="Center" Margin="0" />
+                                        <Border Background="#ECFDF3" CornerRadius="10" Padding="8,2" Margin="10,0,0,0" HorizontalAlignment="Left" VerticalAlignment="Center">
+                                            <TextBlock Text="{Binding ProchainEtat}" FontSize="12" FontWeight="SemiBold" Foreground="{StaticResource Vert}" />
                                         </Border>
-                                        <WrapPanel>
-                                            <Button Content="Mon e-billet (PDF)" Style="{StaticResource BoutonPrincipal}" Margin="0,0,10,0" Command="{Binding BilletProchainCommand}" />
-                                            <Button Content="Suivre mon car sur la carte" Style="{StaticResource BoutonContour}" Height="48" Command="{Binding SuivreCommand}" />
-                                        </WrapPanel>
-                                    </StackPanel>
-                                    <StackPanel Visibility="{Binding SansProchainVoyage, Converter={StaticResource BoolVersVisible}}">
-                                        <TextBlock Text="AUCUN VOYAGE PRÉVU" Style="{StaticResource Etiquette}" />
-                                        <TextBlock Text="Où partez-vous ?" FontSize="28" FontWeight="ExtraBold" Foreground="{StaticResource Texte}" />
-                                        <TextBlock Text="Choisissez votre trajet, votre siège, et payez par Orange Money ou MTN MoMo." TextWrapping="Wrap"
-                                                   FontSize="15" Foreground="{StaticResource Texte2}" Margin="0,4,0,18" />
-                                        <Button Content="Réserver un voyage" Style="{StaticResource BoutonPrincipal}" HorizontalAlignment="Left" Command="{Binding AllerReserverCommand}" />
-                                    </StackPanel>
-                                </Grid>
+                                    </DockPanel>
+                                    <Grid Margin="0,18,0,16">
+                                        <Grid.ColumnDefinitions>
+                                            <ColumnDefinition Width="Auto" />
+                                            <ColumnDefinition Width="*" />
+                                            <ColumnDefinition Width="Auto" />
+                                        </Grid.ColumnDefinitions>
+                                        <StackPanel>
+                                            <TextBlock Text="{Binding ProchainHeureDepart}" FontFamily="{StaticResource Mono}" FontSize="28" FontWeight="Bold" Foreground="{StaticResource Texte}" />
+                                            <TextBlock Text="{Binding ProchainOrigine}" FontSize="16" FontWeight="Bold" Foreground="{StaticResource Texte}" />
+                                        </StackPanel>
+                                        <StackPanel Grid.Column="1" VerticalAlignment="Center" Margin="18,0">
+                                            <TextBlock Text="{Binding ProchainDuree}" FontSize="12" Foreground="{StaticResource Discret}" HorizontalAlignment="Center" Margin="0,0,0,6" />
+                                            <Grid>
+                                                <Rectangle Height="2" Fill="{StaticResource Ambre}" Margin="6,0" />
+                                                <Ellipse Width="11" Height="11" Stroke="{StaticResource Ambre}" StrokeThickness="2" Fill="{StaticResource Panneau}" HorizontalAlignment="Left" />
+                                                <Ellipse Width="11" Height="11" Fill="{StaticResource Ambre}" HorizontalAlignment="Right" />
+                                            </Grid>
+                                        </StackPanel>
+                                        <StackPanel Grid.Column="2">
+                                            <TextBlock Text="{Binding ProchainHeureArrivee}" FontFamily="{StaticResource Mono}" FontSize="28" FontWeight="Bold" Foreground="{StaticResource Texte}" HorizontalAlignment="Right" />
+                                            <TextBlock Text="{Binding ProchainDestination}" FontSize="16" FontWeight="Bold" Foreground="{StaticResource Texte}" HorizontalAlignment="Right" />
+                                        </StackPanel>
+                                    </Grid>
+                                    <Border BorderBrush="{StaticResource Bordure}" BorderThickness="0,1" Padding="0,10" Margin="0,0,0,14">
+                                        <UniformGrid Columns="4">
+                                            <StackPanel><TextBlock Text="SIÈGE(S)" Style="{StaticResource Etiquette}" Margin="0" /><TextBlock Text="{Binding ProchainSieges}" FontWeight="Bold" Foreground="{StaticResource Texte}" /></StackPanel>
+                                            <StackPanel><TextBlock Text="CLASSE" Style="{StaticResource Etiquette}" Margin="0" /><TextBlock Text="{Binding ProchainClasse}" FontWeight="Bold" Foreground="{StaticResource Texte}" /></StackPanel>
+                                            <StackPanel><TextBlock Text="CAR" Style="{StaticResource Etiquette}" Margin="0" /><TextBlock Text="{Binding ProchainCar}" FontFamily="{StaticResource Mono}" FontWeight="Bold" Foreground="{StaticResource Texte}" /></StackPanel>
+                                            <StackPanel><TextBlock Text="BILLET" Style="{StaticResource Etiquette}" Margin="0" /><TextBlock Text="{Binding ProchainBillet}" FontFamily="{StaticResource Mono}" FontWeight="Bold" Foreground="{StaticResource Texte}" /></StackPanel>
+                                        </UniformGrid>
+                                    </Border>
+                                    <TextBlock Text="{Binding ProchainDetail}" FontSize="12" Foreground="{StaticResource Discret}" Margin="0,0,0,12" />
+                                    <DockPanel>
+                                        <Button DockPanel.Dock="Right" Content="Annuler ce voyage" Style="{StaticResource BoutonContour}" Foreground="{StaticResource Rouge}" Height="42"
+                                                Command="{Binding AnnulerProchainCommand}" Visibility="{Binding ProchainAnnulable, Converter={StaticResource BoolVersVisible}}" />
+                                        <StackPanel Orientation="Horizontal">
+                                            <Button Content="Mon e-billet (PDF)" Style="{StaticResource BoutonPrincipal}" Height="42" Margin="0,0,10,0" Command="{Binding BilletProchainCommand}" />
+                                            <Button Content="Suivre mon car" Style="{StaticResource BoutonContour}" Height="42" Command="{Binding SuivreCommand}" />
+                                        </StackPanel>
+                                    </DockPanel>
+                                </StackPanel>
                             </Border>
 
-                            <!-- Chiffres -->
-                            <StackPanel Grid.Column="1">
-                                <Border Style="{StaticResource Carte}" Padding="18" Margin="0,0,0,12">
-                                    <StackPanel>
-                                        <TextBlock Text="FIDÉLITÉ" Style="{StaticResource Etiquette}" />
-                                        <TextBlock FontFamily="{StaticResource Mono}" FontSize="26" FontWeight="Bold" Foreground="{StaticResource Texte}">
-                                            <Run Text="{Binding Points, Mode=OneWay}" /><Run Text=" pts" FontSize="15" Foreground="{StaticResource Discret}" />
-                                        </TextBlock>
-                                        <TextBlock Foreground="{StaticResource Ambre}" FontWeight="Bold"><Run Text="Niveau " /><Run Text="{Binding Niveau, Mode=OneWay}" /></TextBlock>
-                                    </StackPanel>
-                                </Border>
-                                <Border Style="{StaticResource Carte}" Padding="18" Margin="0,0,0,12">
-                                    <StackPanel>
-                                        <TextBlock Text="BILLETS À VENIR" Style="{StaticResource Etiquette}" />
-                                        <TextBlock Text="{Binding BilletsAVenir}" FontFamily="{StaticResource Mono}" FontSize="26" FontWeight="Bold" Foreground="{StaticResource Texte}" />
-                                    </StackPanel>
-                                </Border>
-                                <Border Style="{StaticResource Carte}" Padding="18">
-                                    <StackPanel>
-                                        <TextBlock Text="VOYAGES EFFECTUÉS" Style="{StaticResource Etiquette}" />
-                                        <TextBlock Text="{Binding NombreVoyages}" FontFamily="{StaticResource Mono}" FontSize="26" FontWeight="Bold" Foreground="{StaticResource Texte}" />
-                                    </StackPanel>
-                                </Border>
-                            </StackPanel>
-                        </Grid>
-
-                        <!-- Destinations : un clic lance la recherche -->
-                        <TextBlock Text="NOS LIGNES" Style="{StaticResource Etiquette}" Margin="0,0,0,10" />
-                        <ItemsControl ItemsSource="{Binding Destinations}" Margin="0,0,0,24">
-                            <ItemsControl.ItemsPanel>
-                                <ItemsPanelTemplate><WrapPanel /></ItemsPanelTemplate>
-                            </ItemsControl.ItemsPanel>
-                            <ItemsControl.ItemTemplate>
-                                <DataTemplate>
-                                    <Button Width="280" Margin="0,0,12,12" Cursor="Hand" CommandParameter="{Binding}"
-                                            Command="{Binding DataContext.ChoisirDestinationCommand, RelativeSource={RelativeSource AncestorType=Window}}">
+                            <!-- Aucun voyage prévu : la recherche directement ici -->
+                            <Border Style="{StaticResource Carte}" Padding="24,22" Margin="0,0,0,16" Visibility="{Binding SansProchainVoyage, Converter={StaticResource BoolVersVisible}}">
+                                <StackPanel>
+                                    <TextBlock Text="AUCUN VOYAGE PRÉVU" Style="{StaticResource Etiquette}" />
+                                    <TextBlock Text="Où partez-vous ?" FontSize="24" FontWeight="ExtraBold" Foreground="{StaticResource Texte}" />
+                                    <TextBlock Text="Choisissez votre trajet et votre date : on vous montre les départs et les places libres." FontSize="14"
+                                               Foreground="{StaticResource Discret}" TextWrapping="Wrap" Margin="0,4,0,16" />
+                                    <Grid>
+                                        <Grid.ColumnDefinitions>
+                                            <ColumnDefinition Width="*" />
+                                            <ColumnDefinition Width="*" />
+                                            <ColumnDefinition Width="Auto" />
+                                            <ColumnDefinition Width="Auto" />
+                                        </Grid.ColumnDefinitions>
+                                        <StackPanel Margin="0,0,10,0">
+                                            <TextBlock Text="DÉPART" Style="{StaticResource Etiquette}" />
+                                            <ComboBox ItemsSource="{Binding Agences}" SelectedItem="{Binding VilleDepart}" DisplayMemberPath="Ville" Height="40" />
+                                        </StackPanel>
+                                        <StackPanel Grid.Column="1" Margin="0,0,10,0">
+                                            <TextBlock Text="ARRIVÉE" Style="{StaticResource Etiquette}" />
+                                            <ComboBox ItemsSource="{Binding Agences}" SelectedItem="{Binding VilleArrivee}" DisplayMemberPath="Ville" Height="40" />
+                                        </StackPanel>
+                                        <StackPanel Grid.Column="2" Margin="0,0,10,0">
+                                            <TextBlock Text="DATE" Style="{StaticResource Etiquette}" />
+                                            <StackPanel Orientation="Horizontal">
+                                                <Button Content="◀" Style="{StaticResource BoutonContour}" Width="38" Height="40" Command="{Binding JourPrecedentCommand}" />
+                                                <Border Background="{StaticResource Panneau2}" BorderBrush="{StaticResource Bordure}" BorderThickness="1" CornerRadius="8" Padding="10,0" Margin="6,0" Height="40" MinWidth="170">
+                                                    <TextBlock Text="{Binding JourTexte}" Foreground="{StaticResource Texte}" FontWeight="SemiBold" VerticalAlignment="Center" HorizontalAlignment="Center" />
+                                                </Border>
+                                                <Button Content="▶" Style="{StaticResource BoutonContour}" Width="38" Height="40" Command="{Binding JourSuivantCommand}" />
+                                            </StackPanel>
+                                        </StackPanel>
+                                        <Button Grid.Column="3" Content="Voir les départs" Style="{StaticResource BoutonPrincipal}" Height="40" VerticalAlignment="Bottom" Command="{Binding VoirDepartsCommand}" />
+                                    </Grid>
+                                    <Button HorizontalAlignment="Left" Margin="0,14,0,0" Cursor="Hand" Command="{Binding ReprendreTrajetCommand}"
+                                            Visibility="{Binding ADernierTrajet, Converter={StaticResource BoolVersVisible}}">
                                         <Button.Template>
                                             <ControlTemplate TargetType="Button">
-                                                <Border x:Name="Case" Background="{StaticResource Panneau}" BorderBrush="{StaticResource Bordure}" BorderThickness="1" CornerRadius="14" Padding="18,16">
-                                                    <ContentPresenter />
-                                                </Border>
-                                                <ControlTemplate.Triggers>
-                                                    <Trigger Property="IsMouseOver" Value="True">
-                                                        <Setter TargetName="Case" Property="BorderBrush" Value="{StaticResource Ambre}" />
-                                                        <Setter TargetName="Case" Property="Background" Value="{StaticResource Panneau2}" />
-                                                    </Trigger>
-                                                </ControlTemplate.Triggers>
+                                                <TextBlock FontSize="13" Background="Transparent">
+                                                    <Run Text="Votre dernier trajet : " Foreground="{StaticResource Discret}" />
+                                                    <Run Text="{Binding DernierTrajet, Mode=OneWay}" Foreground="{StaticResource Ambre}" FontWeight="SemiBold" />
+                                                    <Run Text=" · le reprendre en un clic" Foreground="{StaticResource Discret}" />
+                                                </TextBlock>
                                             </ControlTemplate>
                                         </Button.Template>
-                                        <StackPanel>
-                                            <TextBlock Text="{Binding Titre}" FontSize="17" FontWeight="Bold" Foreground="{StaticResource Texte}" />
-                                            <DockPanel Margin="0,8,0,0">
-                                                <TextBlock Text="{Binding Duree}" FontFamily="{StaticResource Mono}" Foreground="{StaticResource Discret}" DockPanel.Dock="Right" />
-                                                <TextBlock Text="{Binding Prix}" FontFamily="{StaticResource Mono}" FontWeight="Bold" Foreground="{StaticResource Ambre}" />
-                                            </DockPanel>
-                                        </StackPanel>
                                     </Button>
-                                </DataTemplate>
-                            </ItemsControl.ItemTemplate>
-                        </ItemsControl>
+                                </StackPanel>
+                            </Border>
 
-                        <!-- Bon à savoir (les vraies règles réglées par l'administrateur) -->
-                        <Border Style="{StaticResource Carte}" Padding="22">
-                            <StackPanel>
-                                <TextBlock Text="BON À SAVOIR" Style="{StaticResource Etiquette}" Margin="0,0,0,12" />
-                                <ItemsControl ItemsSource="{Binding BonASavoir}">
-                                    <ItemsControl.ItemTemplate>
-                                        <DataTemplate>
-                                            <DockPanel Margin="0,0,0,8">
-                                                <Ellipse Width="6" Height="6" Fill="{StaticResource Ambre}" VerticalAlignment="Top" Margin="0,7,10,0" />
-                                                <TextBlock Text="{Binding}" Foreground="{StaticResource Texte2}" TextWrapping="Wrap" FontSize="14" />
-                                            </DockPanel>
-                                        </DataTemplate>
-                                    </ItemsControl.ItemTemplate>
-                                </ItemsControl>
-                            </StackPanel>
-                        </Border>
-                    </StackPanel>
+                            <!-- Mes derniers voyages -->
+                            <Border Style="{StaticResource Carte}" Padding="20,16" Visibility="{Binding ADerniersVoyages, Converter={StaticResource BoolVersVisible}}">
+                                <StackPanel>
+                                    <DockPanel Margin="0,0,0,6">
+                                        <Button DockPanel.Dock="Right" Content="Tout voir" Style="{StaticResource BoutonContour}" Height="30" Click="OnToutVoir" />
+                                        <TextBlock Text="MES DERNIERS VOYAGES" Style="{StaticResource Etiquette}" VerticalAlignment="Center" Margin="0" />
+                                    </DockPanel>
+                                    <ItemsControl ItemsSource="{Binding DerniersVoyages}">
+                                        <ItemsControl.ItemTemplate>
+                                            <DataTemplate>
+                                                <Border BorderBrush="{StaticResource Panneau2}" BorderThickness="0,1,0,0" Padding="0,9">
+                                                    <Grid>
+                                                        <Grid.ColumnDefinitions>
+                                                            <ColumnDefinition Width="90" />
+                                                            <ColumnDefinition Width="*" />
+                                                            <ColumnDefinition Width="90" />
+                                                            <ColumnDefinition Width="140" />
+                                                        </Grid.ColumnDefinitions>
+                                                        <TextBlock Text="{Binding DateCourte}" Foreground="{StaticResource Discret}" />
+                                                        <TextBlock Grid.Column="1" Text="{Binding Voyage.Trajet}" FontWeight="Bold" Foreground="{StaticResource Texte}" />
+                                                        <TextBlock Grid.Column="2" Text="{Binding ClasseTexte}" Foreground="{StaticResource Texte2}" />
+                                                        <TextBlock Grid.Column="3" Text="{Binding EtatCourt}" Foreground="{StaticResource Vert}" FontWeight="SemiBold" HorizontalAlignment="Right" />
+                                                    </Grid>
+                                                </Border>
+                                            </DataTemplate>
+                                        </ItemsControl.ItemTemplate>
+                                    </ItemsControl>
+                                </StackPanel>
+                            </Border>
+                        </StackPanel>
+
+                        <!-- Colonne de droite : fidélité, promotion, les gares -->
+                        <StackPanel Grid.Column="1">
+                            <Border Style="{StaticResource Carte}" Padding="18,16" Margin="0,0,0,14">
+                                <StackPanel>
+                                    <TextBlock Text="FIDÉLITÉ" Style="{StaticResource Etiquette}" />
+                                    <TextBlock FontFamily="{StaticResource Mono}" FontSize="32" FontWeight="Bold" Foreground="{StaticResource Texte}">
+                                        <Run Text="{Binding Points, Mode=OneWay}" /><Run Text=" points" FontSize="14" Foreground="{StaticResource Discret}" FontFamily="Segoe UI" FontWeight="Normal" />
+                                    </TextBlock>
+                                    <ItemsControl ItemsSource="{Binding CasesFidelite}" Margin="0,10,0,6">
+                                        <ItemsControl.ItemsPanel><ItemsPanelTemplate><UniformGrid Rows="1" /></ItemsPanelTemplate></ItemsControl.ItemsPanel>
+                                        <ItemsControl.ItemTemplate>
+                                            <DataTemplate>
+                                                <Border Height="8" CornerRadius="4" Margin="2,0">
+                                                    <Border.Style>
+                                                        <Style TargetType="Border">
+                                                            <Setter Property="Background" Value="{StaticResource Bordure}" />
+                                                            <Style.Triggers>
+                                                                <DataTrigger Binding="{Binding}" Value="True"><Setter Property="Background" Value="{StaticResource Ambre}" /></DataTrigger>
+                                                            </Style.Triggers>
+                                                        </Style>
+                                                    </Border.Style>
+                                                </Border>
+                                            </DataTemplate>
+                                        </ItemsControl.ItemTemplate>
+                                    </ItemsControl>
+                                    <DockPanel>
+                                        <TextBlock DockPanel.Dock="Right" FontSize="11" Foreground="{StaticResource Discret}"><Run Text="{Binding PalierGratuit, Mode=OneWay}" /><Run Text=" pts : gratuit" /></TextBlock>
+                                        <TextBlock FontSize="11" Foreground="{StaticResource Discret}"><Run Text="{Binding PalierReduction, Mode=OneWay}" /><Run Text=" pts : réduction" /></TextBlock>
+                                    </DockPanel>
+                                    <Border Background="{StaticResource Panneau2}" CornerRadius="8" Padding="10,8" Margin="0,10,0,0">
+                                        <TextBlock Text="{Binding ProchainNiveau}" FontSize="13" Foreground="{StaticResource Texte2}" TextWrapping="Wrap" />
+                                    </Border>
+                                </StackPanel>
+                            </Border>
+                            <Border Style="{StaticResource Carte}" Padding="16,14" Margin="0,0,0,14" BorderBrush="{StaticResource Vert}" BorderThickness="4,1,1,1"
+                                    Visibility="{Binding APromos, Converter={StaticResource BoolVersVisible}}">
+                                <StackPanel>
+                                    <TextBlock Text="PROMOTION" Style="{StaticResource Etiquette}" Foreground="{StaticResource Vert}" />
+                                    <TextBlock Text="{Binding Promos}" FontWeight="SemiBold" Foreground="{StaticResource Texte}" TextWrapping="Wrap" />
+                                    <TextBlock Text="Déduite automatiquement au paiement." FontSize="12" Foreground="{StaticResource Discret}" Margin="0,4,0,0" />
+                                </StackPanel>
+                            </Border>
+                            <Border Style="{StaticResource Carte}" Padding="16,14">
+                                <StackPanel>
+                                    <TextBlock Text="NOS GARES" Style="{StaticResource Etiquette}" />
+                                    <TextBlock Text="{Binding Gares}" FontSize="13" Foreground="{StaticResource Texte2}" LineHeight="20" TextWrapping="Wrap" />
+                                    <TextBlock Text="Présentez-vous 30 minutes avant le départ, avec votre CNI." FontSize="12" Foreground="{StaticResource Discret}" TextWrapping="Wrap" Margin="0,8,0,0" />
+                                </StackPanel>
+                            </Border>
+                        </StackPanel>
+                    </Grid>
                 </ScrollViewer>
 
                 <!-- ============ SUIVRE MON CAR ============ -->
@@ -328,37 +499,139 @@
                         </Border>
                         <Border Grid.Column="1" Style="{StaticResource Carte}" Padding="18">
                             <DockPanel>
-                                <TextBlock DockPanel.Dock="Top" Text="{Binding MessageRecherche}" FontSize="16" FontWeight="SemiBold" Foreground="{StaticResource Texte}" TextWrapping="Wrap" Margin="4,0,0,14" />
-                                <ScrollViewer VerticalScrollBarVisibility="Auto">
-                                    <ItemsControl ItemsSource="{Binding Offres}">
-                                        <ItemsControl.ItemTemplate>
-                                            <DataTemplate>
-                                                <Border Background="{StaticResource Panneau2}" BorderBrush="{StaticResource Bordure}" BorderThickness="1" CornerRadius="12" Padding="18,14" Margin="0,0,0,10">
-                                                    <Grid>
-                                                        <Grid.ColumnDefinitions>
-                                                            <ColumnDefinition Width="110" />
-                                                            <ColumnDefinition Width="*" />
-                                                            <ColumnDefinition Width="Auto" />
-                                                            <ColumnDefinition Width="Auto" />
-                                                        </Grid.ColumnDefinitions>
-                                                        <StackPanel VerticalAlignment="Center">
-                                                            <TextBlock Text="{Binding Heure}" FontFamily="{StaticResource Mono}" FontSize="26" FontWeight="Bold" Foreground="{StaticResource Ambre}" />
-                                                            <TextBlock Text="{Binding Arrivee}" FontSize="11" Foreground="{StaticResource Discret}" />
-                                                        </StackPanel>
-                                                        <StackPanel Grid.Column="1" VerticalAlignment="Center">
-                                                            <TextBlock Text="{Binding Classe}" FontWeight="SemiBold" Foreground="{StaticResource Texte}" />
-                                                            <TextBlock Text="{Binding Car}" FontSize="12" Foreground="{StaticResource Discret}" />
-                                                            <TextBlock Text="{Binding Places}" FontSize="12" FontWeight="SemiBold" Foreground="{StaticResource Vert}" Margin="0,4,0,0" />
-                                                        </StackPanel>
-                                                        <TextBlock Grid.Column="2" Text="{Binding Prix}" FontFamily="{StaticResource Mono}" FontSize="20" FontWeight="Bold" Foreground="{StaticResource Texte}" VerticalAlignment="Center" Margin="0,0,18,0" />
-                                                        <Button Grid.Column="3" Content="{Binding Bouton}" Style="{StaticResource BoutonPrincipal}" Height="44"
-                                                                Command="{Binding DataContext.ChoisirOffreCommand, RelativeSource={RelativeSource AncestorType=Window}}" CommandParameter="{Binding}" />
-                                                    </Grid>
-                                                </Border>
-                                            </DataTemplate>
-                                        </ItemsControl.ItemTemplate>
-                                    </ItemsControl>
-                                </ScrollViewer>
+                                <!-- La bande des 7 jours, avec le nombre de départs sous chaque date -->
+                                <ItemsControl DockPanel.Dock="Top" ItemsSource="{Binding Jours}" Margin="0,0,0,12">
+                                    <ItemsControl.ItemsPanel><ItemsPanelTemplate><UniformGrid Rows="1" /></ItemsPanelTemplate></ItemsControl.ItemsPanel>
+                                    <ItemsControl.ItemTemplate>
+                                        <DataTemplate>
+                                            <Button Margin="0,0,6,0" Cursor="Hand" CommandParameter="{Binding}"
+                                                    Command="{Binding DataContext.ChoisirJourCommand, RelativeSource={RelativeSource AncestorType=Window}}">
+                                                <Button.Template>
+                                                    <ControlTemplate TargetType="Button">
+                                                        <Border x:Name="Case" Background="{StaticResource Panneau}" BorderBrush="{StaticResource Bordure}" BorderThickness="1" CornerRadius="9" Padding="4,6">
+                                                            <ContentPresenter HorizontalAlignment="Center" />
+                                                        </Border>
+                                                        <ControlTemplate.Triggers>
+                                                            <Trigger Property="IsMouseOver" Value="True"><Setter TargetName="Case" Property="BorderBrush" Value="{StaticResource Ambre}" /></Trigger>
+                                                            <DataTrigger Binding="{Binding Choisi}" Value="True">
+                                                                <Setter TargetName="Case" Property="Background" Value="{StaticResource Ambre}" />
+                                                                <Setter TargetName="Case" Property="BorderBrush" Value="{StaticResource Ambre}" />
+                                                            </DataTrigger>
+                                                        </ControlTemplate.Triggers>
+                                                    </ControlTemplate>
+                                                </Button.Template>
+                                                <StackPanel>
+                                                    <TextBlock Text="{Binding Libelle}" FontWeight="Bold" FontSize="12" HorizontalAlignment="Center">
+                                                        <TextBlock.Style>
+                                                            <Style TargetType="TextBlock">
+                                                                <Setter Property="Foreground" Value="{StaticResource Texte}" />
+                                                                <Style.Triggers><DataTrigger Binding="{Binding Choisi}" Value="True"><Setter Property="Foreground" Value="White" /></DataTrigger></Style.Triggers>
+                                                            </Style>
+                                                        </TextBlock.Style>
+                                                    </TextBlock>
+                                                    <TextBlock Text="{Binding Nombre}" FontSize="11" HorizontalAlignment="Center">
+                                                        <TextBlock.Style>
+                                                            <Style TargetType="TextBlock">
+                                                                <Setter Property="Foreground" Value="{StaticResource Discret}" />
+                                                                <Style.Triggers>
+                                                                    <DataTrigger Binding="{Binding Aucun}" Value="True"><Setter Property="Foreground" Value="{StaticResource Rouge}" /></DataTrigger>
+                                                                    <DataTrigger Binding="{Binding Choisi}" Value="True"><Setter Property="Foreground" Value="#DBE5FF" /></DataTrigger>
+                                                                </Style.Triggers>
+                                                            </Style>
+                                                        </TextBlock.Style>
+                                                    </TextBlock>
+                                                </StackPanel>
+                                            </Button>
+                                        </DataTemplate>
+                                    </ItemsControl.ItemTemplate>
+                                </ItemsControl>
+                                <TextBlock DockPanel.Dock="Top" Text="{Binding MessageRecherche}" FontSize="16" FontWeight="SemiBold" Foreground="{StaticResource Texte}" TextWrapping="Wrap" Margin="4,0,0,6" />
+                                <TextBlock DockPanel.Dock="Top" Text="{Binding MessageAttente}" FontSize="13" Foreground="{StaticResource Vert}" TextWrapping="Wrap" Margin="4,0,0,8" />
+                                <TextBlock DockPanel.Dock="Bottom" Text="Votre siège est gardé 15 minutes pendant le paiement. Promotions et points fidélité s'appliquent tout seuls."
+                                           FontSize="12" Foreground="{StaticResource Discret}" Margin="4,8,0,0" TextWrapping="Wrap" />
+
+                                <Grid>
+                                    <!-- Les départs trouvés -->
+                                    <ScrollViewer VerticalScrollBarVisibility="Auto" Visibility="{Binding AOffres, Converter={StaticResource BoolVersVisible}}">
+                                        <ItemsControl ItemsSource="{Binding Offres}">
+                                            <ItemsControl.ItemTemplate>
+                                                <DataTemplate>
+                                                    <Border Background="{StaticResource Panneau2}" BorderBrush="{StaticResource Bordure}" BorderThickness="1" CornerRadius="12" Padding="18,14" Margin="0,0,0,10">
+                                                        <Border.Style>
+                                                            <Style TargetType="Border">
+                                                                <Style.Triggers><DataTrigger Binding="{Binding Complet}" Value="True"><Setter Property="Opacity" Value="0.75" /></DataTrigger></Style.Triggers>
+                                                            </Style>
+                                                        </Border.Style>
+                                                        <Grid>
+                                                            <Grid.ColumnDefinitions>
+                                                                <ColumnDefinition Width="110" />
+                                                                <ColumnDefinition Width="*" />
+                                                                <ColumnDefinition Width="Auto" />
+                                                                <ColumnDefinition Width="Auto" />
+                                                            </Grid.ColumnDefinitions>
+                                                            <StackPanel VerticalAlignment="Center">
+                                                                <TextBlock Text="{Binding Heure}" FontFamily="{StaticResource Mono}" FontSize="26" FontWeight="Bold" Foreground="{StaticResource Ambre}" />
+                                                                <TextBlock Text="{Binding Arrivee}" FontSize="11" Foreground="{StaticResource Discret}" />
+                                                            </StackPanel>
+                                                            <StackPanel Grid.Column="1" VerticalAlignment="Center">
+                                                                <TextBlock Text="{Binding Classe}" FontWeight="SemiBold" Foreground="{StaticResource Texte}" />
+                                                                <TextBlock Text="{Binding Car}" FontSize="12" Foreground="{StaticResource Discret}" />
+                                                                <TextBlock Text="{Binding Places}" FontSize="12" FontWeight="SemiBold" Margin="0,4,0,0">
+                                                                    <TextBlock.Style>
+                                                                        <Style TargetType="TextBlock">
+                                                                            <Setter Property="Foreground" Value="{StaticResource Vert}" />
+                                                                            <Style.Triggers><DataTrigger Binding="{Binding Complet}" Value="True"><Setter Property="Foreground" Value="{StaticResource Rouge}" /></DataTrigger></Style.Triggers>
+                                                                        </Style>
+                                                                    </TextBlock.Style>
+                                                                </TextBlock>
+                                                            </StackPanel>
+                                                            <StackPanel Grid.Column="2" VerticalAlignment="Center" Margin="0,0,18,0">
+                                                                <TextBlock Text="{Binding PrixAvant}" FontFamily="{StaticResource Mono}" FontSize="12" Foreground="{StaticResource Discret}" TextDecorations="Strikethrough"
+                                                                           HorizontalAlignment="Right" Visibility="{Binding APromo, Converter={StaticResource BoolVersVisible}}" />
+                                                                <TextBlock Text="{Binding Prix}" FontFamily="{StaticResource Mono}" FontSize="20" FontWeight="Bold" Foreground="{StaticResource Texte}" HorizontalAlignment="Right" />
+                                                                <TextBlock Text="{Binding TextePromo}" FontSize="11" FontWeight="SemiBold" Foreground="{StaticResource Vert}" HorizontalAlignment="Right"
+                                                                           Visibility="{Binding APromo, Converter={StaticResource BoolVersVisible}}" />
+                                                            </StackPanel>
+                                                            <Button Grid.Column="3" Content="{Binding Bouton}" Style="{StaticResource BoutonPrincipal}" Height="44"
+                                                                    Command="{Binding DataContext.ChoisirOffreCommand, RelativeSource={RelativeSource AncestorType=Window}}" CommandParameter="{Binding}" />
+                                                        </Grid>
+                                                    </Border>
+                                                </DataTemplate>
+                                            </ItemsControl.ItemTemplate>
+                                        </ItemsControl>
+                                    </ScrollViewer>
+
+                                    <!-- Aucun départ ce jour-là : ce qu'on peut proposer -->
+                                    <ScrollViewer VerticalScrollBarVisibility="Auto" Visibility="{Binding AucuneOffre, Converter={StaticResource BoolVersVisible}}">
+                                        <StackPanel>
+                                            <TextBlock Text="VOICI CE QU'ON PEUT VOUS PROPOSER" Style="{StaticResource Etiquette}" Foreground="{StaticResource Ambre}" />
+                                            <ItemsControl ItemsSource="{Binding Propositions}">
+                                                <ItemsControl.ItemTemplate>
+                                                    <DataTemplate>
+                                                        <Border BorderBrush="{StaticResource Bordure}" BorderThickness="0,0,0,1" Padding="0,10">
+                                                            <DockPanel>
+                                                                <Button DockPanel.Dock="Right" Content="{Binding Bouton}" Style="{StaticResource BoutonContour}" Height="38" VerticalAlignment="Center"
+                                                                        Command="{Binding DataContext.PropositionCommand, RelativeSource={RelativeSource AncestorType=Window}}" CommandParameter="{Binding}" />
+                                                                <StackPanel>
+                                                                    <TextBlock Text="{Binding Titre}" FontWeight="Bold" FontSize="15" Foreground="{StaticResource Texte}" />
+                                                                    <TextBlock Text="{Binding Detail}" FontSize="13" Foreground="{StaticResource Discret}" />
+                                                                </StackPanel>
+                                                            </DockPanel>
+                                                        </Border>
+                                                    </DataTemplate>
+                                                </ItemsControl.ItemTemplate>
+                                            </ItemsControl>
+                                            <Border Background="{StaticResource AmbreFonce}" CornerRadius="10" Padding="16,14" Margin="0,16,0,0">
+                                                <StackPanel>
+                                                    <TextBlock Text="Être prévenu(e) si un départ est ajouté" FontWeight="Bold" Foreground="{StaticResource Texte}" />
+                                                    <TextBlock Text="Vous recevez une notification et un e-mail dès que l'agence programme un car sur ce trajet ce jour-là, et une place vous est gardée 15 minutes."
+                                                               FontSize="13" Foreground="{StaticResource Texte2}" TextWrapping="Wrap" Margin="0,2,0,10" />
+                                                    <Button Content="M'avertir" Style="{StaticResource BoutonPrincipal}" Height="40" HorizontalAlignment="Left" Command="{Binding AvertirCommand}" />
+                                                </StackPanel>
+                                            </Border>
+                                        </StackPanel>
+                                    </ScrollViewer>
+                                </Grid>
                             </DockPanel>
                         </Border>
                     </Grid>
@@ -491,9 +764,33 @@
                             </UniformGrid>
                             <TextBlock Text="NUMÉRO À DÉBITER" Style="{StaticResource Etiquette}" />
                             <TextBox Text="{Binding NumeroPaiement, UpdateSourceTrigger=PropertyChanged}" FontFamily="{StaticResource Mono}" Margin="0,0,0,14" />
-                            <TextBlock Text="CODE PROMO (FACULTATIF)" Style="{StaticResource Etiquette}" />
-                            <TextBox Text="{Binding CodePromo, UpdateSourceTrigger=PropertyChanged}" FontFamily="{StaticResource Mono}" CharacterCasing="Upper" />
-                            <TextBlock Text="{Binding MessagePromo}" Foreground="{StaticResource Ambre}" FontSize="12" TextWrapping="Wrap" Margin="0,4,0,14" />
+                            <!-- Promotion et fidélité : déjà déduites, rien à saisir -->
+                            <Border Background="#ECFDF3" BorderBrush="#A7E3BE" BorderThickness="1" CornerRadius="10" Padding="12,10" Margin="0,0,0,12">
+                                <Border.Style>
+                                    <Style TargetType="Border">
+                                        <Style.Triggers>
+                                            <DataTrigger Binding="{Binding MessagePromo}" Value=""><Setter Property="Visibility" Value="Collapsed" /></DataTrigger>
+                                        </Style.Triggers>
+                                    </Style>
+                                </Border.Style>
+                                <TextBlock Text="{Binding MessagePromo}" Foreground="{StaticResource Vert}" FontWeight="SemiBold" TextWrapping="Wrap" />
+                            </Border>
+                            <Border Background="{StaticResource Panneau2}" CornerRadius="10" Padding="14" Margin="0,0,0,14">
+                                <StackPanel>
+                                    <DockPanel>
+                                        <TextBlock Text="{Binding MontantBillets}" FontFamily="{StaticResource Mono}" Foreground="{StaticResource Texte}" DockPanel.Dock="Right" />
+                                        <TextBlock Text="{Binding LigneBillets}" Foreground="{StaticResource Texte2}" />
+                                    </DockPanel>
+                                    <DockPanel Margin="0,4,0,0" Visibility="{Binding APromo, Converter={StaticResource BoolVersVisible}}">
+                                        <TextBlock Text="{Binding MontantPromo}" FontFamily="{StaticResource Mono}" Foreground="{StaticResource Vert}" DockPanel.Dock="Right" />
+                                        <TextBlock Text="{Binding LignePromo}" Foreground="{StaticResource Vert}" />
+                                    </DockPanel>
+                                    <DockPanel Margin="0,4,0,0" Visibility="{Binding AFidelite, Converter={StaticResource BoolVersVisible}}">
+                                        <TextBlock Text="{Binding MontantFidelite}" FontFamily="{StaticResource Mono}" Foreground="{StaticResource Vert}" DockPanel.Dock="Right" />
+                                        <TextBlock Text="{Binding LigneFidelite}" Foreground="{StaticResource Vert}" />
+                                    </DockPanel>
+                                </StackPanel>
+                            </Border>
                             <TextBlock Text="{Binding CompteARebours}" FontFamily="{StaticResource Mono}" Foreground="{StaticResource Ambre}" Margin="0,0,0,10" />
                             <Grid>
                                 <Grid.ColumnDefinitions>
@@ -589,20 +886,40 @@
 
                 <!-- ============ FIDÉLITÉ ============ -->
                 <Border x:Name="ZoneFidelite" Style="{StaticResource Carte}" Padding="30" Visibility="Collapsed"
-                        Width="560" HorizontalAlignment="Center" VerticalAlignment="Top" Margin="0,30,0,0">
+                        Width="600" HorizontalAlignment="Center" VerticalAlignment="Top" Margin="0,30,0,0">
                     <StackPanel>
                         <TextBlock Text="PROGRAMME FIDÉLITÉ" Style="{StaticResource Etiquette}" Foreground="{StaticResource Ambre}" />
                         <StackPanel Orientation="Horizontal" Margin="0,8,0,0">
                             <TextBlock Text="{Binding Points}" FontFamily="{StaticResource Mono}" FontSize="56" FontWeight="Bold" Foreground="{StaticResource Texte}" />
                             <TextBlock Text=" points" FontSize="20" Foreground="{StaticResource Texte2}" VerticalAlignment="Bottom" Margin="0,0,0,12" />
                         </StackPanel>
-                        <Border Background="{StaticResource AmbreFonce}" BorderBrush="{StaticResource Ambre}" BorderThickness="1" CornerRadius="8" Padding="12,5" HorizontalAlignment="Left">
-                            <TextBlock Foreground="{StaticResource Ambre}" FontWeight="Bold"><Run Text="NIVEAU " /><Run Text="{Binding Niveau, Mode=OneWay}" /></TextBlock>
+                        <!-- la jauge : une case par voyage, jusqu'au voyage gratuit -->
+                        <ItemsControl ItemsSource="{Binding CasesFidelite}" Margin="0,10,0,6">
+                            <ItemsControl.ItemsPanel><ItemsPanelTemplate><UniformGrid Rows="1" /></ItemsPanelTemplate></ItemsControl.ItemsPanel>
+                            <ItemsControl.ItemTemplate>
+                                <DataTemplate>
+                                    <Border Height="10" CornerRadius="5" Margin="2,0">
+                                        <Border.Style>
+                                            <Style TargetType="Border">
+                                                <Setter Property="Background" Value="{StaticResource Bordure}" />
+                                                <Style.Triggers>
+                                                    <DataTrigger Binding="{Binding}" Value="True"><Setter Property="Background" Value="{StaticResource Ambre}" /></DataTrigger>
+                                                </Style.Triggers>
+                                            </Style>
+                                        </Border.Style>
+                                    </Border>
+                                </DataTemplate>
+                            </ItemsControl.ItemTemplate>
+                        </ItemsControl>
+                        <DockPanel>
+                            <TextBlock DockPanel.Dock="Right" FontSize="12" Foreground="{StaticResource Discret}"><Run Text="{Binding PalierGratuit, Mode=OneWay}" /><Run Text=" pts : gratuit" /></TextBlock>
+                            <TextBlock FontSize="12" Foreground="{StaticResource Discret}" HorizontalAlignment="Center"><Run Text="{Binding PalierReduction, Mode=OneWay}" /><Run Text=" pts : réduction" /></TextBlock>
+                        </DockPanel>
+                        <Border Background="{StaticResource Panneau2}" CornerRadius="8" Padding="12,10" Margin="0,14,0,0">
+                            <TextBlock Text="{Binding ProchainNiveau}" Foreground="{StaticResource Texte}" FontWeight="SemiBold" TextWrapping="Wrap" />
                         </Border>
-                        <TextBlock Text="{Binding ProchainNiveau}" Foreground="{StaticResource Texte2}" Margin="0,12,0,0" />
-                        <TextBlock Foreground="{StaticResource Texte2}" Margin="0,4,0,0"><Run Text="Voyages effectués : " /><Run Text="{Binding NombreVoyages, Mode=OneWay}" FontWeight="Bold" /></TextBlock>
-                        <TextBlock Text="1 point pour chaque tranche de 1 000 FCFA de billets. Bronze dès le premier voyage, Argent à 40 points (-5 % sur chaque billet), Or à 100 points (-10 %). La réduction s'applique toute seule au paiement, en plus des promotions en cours."
-                                   Foreground="{StaticResource Discret}" TextWrapping="Wrap" FontSize="13" Margin="0,18,0,0" />
+                        <TextBlock Foreground="{StaticResource Texte2}" Margin="0,12,0,0"><Run Text="Voyages effectués : " /><Run Text="{Binding NombreVoyages, Mode=OneWay}" FontWeight="Bold" /></TextBlock>
+                        <TextBlock Text="{Binding ReglesFidelite}" Foreground="{StaticResource Discret}" TextWrapping="Wrap" FontSize="13" Margin="0,14,0,0" />
                     </StackPanel>
                 </Border>
             </Grid>

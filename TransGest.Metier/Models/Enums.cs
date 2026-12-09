@@ -21,7 +21,8 @@ public enum StatutDepart
 {
     Ouvert,     // en vente
     Cloture,    // plus de vente : manifeste généré
-    Parti       // le car a quitté la gare
+    Parti,      // le contrôleur a appuyé sur GO : le car a quitté la gare (il apparaît sur la carte)
+    Arrive      // le chef d'agence a confirmé l'arrivée (appel de la gare d'arrivée)
 }
 
 /// <summary>
@@ -73,4 +74,22 @@ public enum PositionSiege
 {
     Fenetre,
     Couloir
+}
+
+/// <summary>Le parcours d'un colis : enregistré au guichet → en route (GO) → arrivé → retiré par le destinataire.</summary>
+public enum StatutColis
+{
+    Enregistre,
+    EnRoute,
+    Arrive,
+    Retire
+}
+
+/// <summary>Une inscription en liste d'attente (départ complet ou jour sans départ).</summary>
+public enum StatutAttente
+{
+    EnAttente,
+    PlaceProposee,  // une place est gardée 15 min pour le voyageur
+    Servie,         // il a acheté
+    Close           // le départ est passé ou la liste a été fermée
 }

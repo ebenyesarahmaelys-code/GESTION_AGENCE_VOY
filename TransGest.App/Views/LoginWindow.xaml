@@ -4,23 +4,29 @@
         Title="TransGest — Connexion" Width="1280" Height="800" MinWidth="1100" MinHeight="720"
         WindowStartupLocation="CenterScreen" FontFamily="Segoe UI" Background="{StaticResource Fond}">
 
-    <!-- Animations : le car fait le trajet Yaoundé → Douala avec des arrêts, et ses roues tournent -->
+    <!-- Animations : le car roule sans s'arrêter. La route, les poteaux et la ville défilent derrière lui
+         à des vitesses différentes (plus c'est proche, plus ça va vite) : c'est ce qui donne l'impression de vitesse. -->
     <Window.Triggers>
         <EventTrigger RoutedEvent="Window.Loaded">
             <BeginStoryboard>
                 <Storyboard>
-                    <DoubleAnimationUsingKeyFrames Storyboard.TargetName="BusX" Storyboard.TargetProperty="X" RepeatBehavior="Forever">
-                        <DiscreteDoubleKeyFrame KeyTime="0:0:0" Value="0" />
-                        <DiscreteDoubleKeyFrame KeyTime="0:0:1.4" Value="0" />
-                        <EasingDoubleKeyFrame KeyTime="0:0:3.6" Value="150"><EasingDoubleKeyFrame.EasingFunction><SineEase EasingMode="EaseInOut" /></EasingDoubleKeyFrame.EasingFunction></EasingDoubleKeyFrame>
-                        <DiscreteDoubleKeyFrame KeyTime="0:0:5" Value="150" />
-                        <EasingDoubleKeyFrame KeyTime="0:0:7.2" Value="300"><EasingDoubleKeyFrame.EasingFunction><SineEase EasingMode="EaseInOut" /></EasingDoubleKeyFrame.EasingFunction></EasingDoubleKeyFrame>
-                        <DiscreteDoubleKeyFrame KeyTime="0:0:8.6" Value="300" />
-                        <EasingDoubleKeyFrame KeyTime="0:0:10.8" Value="450"><EasingDoubleKeyFrame.EasingFunction><SineEase EasingMode="EaseInOut" /></EasingDoubleKeyFrame.EasingFunction></EasingDoubleKeyFrame>
-                        <DiscreteDoubleKeyFrame KeyTime="0:0:12" Value="450" />
+                    <DoubleAnimation Storyboard.TargetName="VilleX" Storyboard.TargetProperty="X" From="0" To="-480" Duration="0:0:9" RepeatBehavior="Forever" />
+                    <DoubleAnimation Storyboard.TargetName="PoteauxX" Storyboard.TargetProperty="X" From="0" To="-160" Duration="0:0:0.55" RepeatBehavior="Forever" />
+                    <DoubleAnimation Storyboard.TargetName="RouteX" Storyboard.TargetProperty="X" From="0" To="-80" Duration="0:0:0.3" RepeatBehavior="Forever" />
+                    <DoubleAnimation Storyboard.TargetName="Roue1" Storyboard.TargetProperty="Angle" From="0" To="360" Duration="0:0:0.3" RepeatBehavior="Forever" />
+                    <DoubleAnimation Storyboard.TargetName="Roue2" Storyboard.TargetProperty="Angle" From="0" To="360" Duration="0:0:0.3" RepeatBehavior="Forever" />
+                    <DoubleAnimation Storyboard.TargetName="Vent1" Storyboard.TargetProperty="X" From="0" To="-180" Duration="0:0:0.6" BeginTime="0:0:0" RepeatBehavior="Forever" />
+                    <DoubleAnimationUsingKeyFrames Storyboard.TargetName="Trait1" Storyboard.TargetProperty="Opacity" BeginTime="0:0:0" RepeatBehavior="Forever">
+                        <LinearDoubleKeyFrame KeyTime="0:0:0" Value="0" /><LinearDoubleKeyFrame KeyTime="0:0:0.15" Value="1" /><LinearDoubleKeyFrame KeyTime="0:0:0.6" Value="0" />
                     </DoubleAnimationUsingKeyFrames>
-                    <DoubleAnimation Storyboard.TargetName="Roue1" Storyboard.TargetProperty="Angle" From="0" To="360" Duration="0:0:1" RepeatBehavior="Forever" />
-                    <DoubleAnimation Storyboard.TargetName="Roue2" Storyboard.TargetProperty="Angle" From="0" To="360" Duration="0:0:1" RepeatBehavior="Forever" />
+                    <DoubleAnimation Storyboard.TargetName="Vent2" Storyboard.TargetProperty="X" From="0" To="-180" Duration="0:0:0.6" BeginTime="0:0:0.2" RepeatBehavior="Forever" />
+                    <DoubleAnimationUsingKeyFrames Storyboard.TargetName="Trait2" Storyboard.TargetProperty="Opacity" BeginTime="0:0:0.2" RepeatBehavior="Forever">
+                        <LinearDoubleKeyFrame KeyTime="0:0:0" Value="0" /><LinearDoubleKeyFrame KeyTime="0:0:0.15" Value="1" /><LinearDoubleKeyFrame KeyTime="0:0:0.6" Value="0" />
+                    </DoubleAnimationUsingKeyFrames>
+                    <DoubleAnimation Storyboard.TargetName="Vent3" Storyboard.TargetProperty="X" From="0" To="-180" Duration="0:0:0.6" BeginTime="0:0:0.4" RepeatBehavior="Forever" />
+                    <DoubleAnimationUsingKeyFrames Storyboard.TargetName="Trait3" Storyboard.TargetProperty="Opacity" BeginTime="0:0:0.4" RepeatBehavior="Forever">
+                        <LinearDoubleKeyFrame KeyTime="0:0:0" Value="0" /><LinearDoubleKeyFrame KeyTime="0:0:0.15" Value="1" /><LinearDoubleKeyFrame KeyTime="0:0:0.6" Value="0" />
+                    </DoubleAnimationUsingKeyFrames>
                 </Storyboard>
             </BeginStoryboard>
         </EventTrigger>
@@ -59,7 +65,7 @@
                 <!-- Titre -->
                 <StackPanel Grid.Row="1" Margin="0,18,0,0">
                     <TextBlock Text="Bonjour, prêt pour la journée ?" FontSize="30" FontWeight="Bold" Foreground="{StaticResource Texte}" />
-                    <TextBlock Text="Connectez-vous : la caisse, le chef d'agence, le contrôleur et l'administrateur arrivent chacun directement dans leur espace."
+                    <TextBlock Text="Connectez-vous."
                                FontSize="15" Foreground="{StaticResource Discret}" TextWrapping="Wrap" MaxWidth="560" HorizontalAlignment="Left" LineHeight="22" Margin="0,8,0,0" />
                 </StackPanel>
 
@@ -100,59 +106,103 @@
                     </StackPanel>
                 </Border>
 
-                <!-- Le car en route : Yaoundé → Boumnyebel → Édéa → Douala -->
+                <!-- Le car en route : Yaoundé → Boumnyebel → Édéa → Douala, en continu -->
                 <Border Grid.Row="3" VerticalAlignment="Bottom" Margin="0,18,0,0" Background="{StaticResource Blanc}" BorderBrush="{StaticResource Bordure}"
-                        BorderThickness="1" CornerRadius="14" Padding="24,16,24,10">
+                        BorderThickness="1" CornerRadius="14" Padding="24,16,24,12">
                     <StackPanel>
                         <DockPanel>
                             <TextBlock Text="YAOUNDÉ → DOUALA" DockPanel.Dock="Right" FontSize="12" FontWeight="SemiBold" Foreground="{StaticResource Discret}" />
                             <TextBlock Text="EN ROUTE" FontSize="12" FontWeight="SemiBold" Foreground="{StaticResource Discret}" />
                         </DockPanel>
-                        <Canvas Width="600" Height="152" HorizontalAlignment="Center">
-                            <Rectangle Canvas.Left="0" Canvas.Top="97" Width="600" Height="3" Fill="{StaticResource Bordure}" />
+                        <Border Height="190" Margin="0,10,0,0" CornerRadius="10" ClipToBounds="True">
+                            <Border.Background>
+                                <LinearGradientBrush StartPoint="0,0" EndPoint="0,1"><GradientStop Color="#F7F9FD" Offset="0" /><GradientStop Color="#EDF1F8" Offset="1" /></LinearGradientBrush>
+                            </Border.Background>
+                            <Canvas ClipToBounds="True">
+                                <!-- la ville au loin : elle défile lentement -->
+                                <Rectangle Canvas.Left="0" Canvas.Top="70" Width="1440" Height="70">
+                                    <Rectangle.Fill>
+                                        <DrawingBrush TileMode="Tile" Viewport="0,0,480,70" ViewportUnits="Absolute" Viewbox="0,0,480,70" ViewboxUnits="Absolute">
+                                            <DrawingBrush.Drawing>
+                                                <GeometryDrawing Brush="#DFE5F0" Geometry="M0 70 V52 H40 V38 H70 V48 H96 V22 H124 V44 H150 V56 H200 V30 H214 V18 H228 V30 H246 V50 H300 V40 H336 V58 H380 V34 H420 V46 H452 V54 H480 V70 Z" />
+                                            </DrawingBrush.Drawing>
+                                        </DrawingBrush>
+                                    </Rectangle.Fill>
+                                    <Rectangle.RenderTransform><TranslateTransform x:Name="VilleX" /></Rectangle.RenderTransform>
+                                </Rectangle>
+                                <!-- les poteaux au bord de la route : ils passent vite -->
+                                <Rectangle Canvas.Left="0" Canvas.Top="94" Width="1200" Height="46">
+                                    <Rectangle.Fill>
+                                        <DrawingBrush TileMode="Tile" Viewport="0,0,160,46" ViewportUnits="Absolute" Viewbox="0,0,160,46" ViewboxUnits="Absolute">
+                                            <DrawingBrush.Drawing>
+                                                <DrawingGroup>
+                                                    <GeometryDrawing Brush="Transparent" Geometry="M0,0 H160 V46 H0 Z" />
+                                                    <GeometryDrawing Brush="#B8C3D6" Geometry="M40,0 H43 V46 H40 Z M40,0 H58 V3 H40 Z" />
+                                                </DrawingGroup>
+                                            </DrawingBrush.Drawing>
+                                        </DrawingBrush>
+                                    </Rectangle.Fill>
+                                    <Rectangle.RenderTransform><TranslateTransform x:Name="PoteauxX" /></Rectangle.RenderTransform>
+                                </Rectangle>
+                                <Rectangle Canvas.Left="0" Canvas.Top="140" Width="1200" Height="4" Fill="#C9D2E1" />
+                                <Rectangle Canvas.Left="0" Canvas.Top="144" Width="1200" Height="46" Fill="#2B303B" />
+                                <!-- les pointillés de la route : ils filent sous le car -->
+                                <Rectangle Canvas.Left="0" Canvas.Top="166" Width="1200" Height="3">
+                                    <Rectangle.Fill>
+                                        <DrawingBrush TileMode="Tile" Viewport="0,0,80,3" ViewportUnits="Absolute" Viewbox="0,0,80,3" ViewboxUnits="Absolute">
+                                            <DrawingBrush.Drawing>
+                                                <DrawingGroup>
+                                                    <GeometryDrawing Brush="Transparent" Geometry="M0,0 H80 V3 H0 Z" />
+                                                    <GeometryDrawing Brush="#E5E7EB" Geometry="M0,0 H40 V3 H0 Z" />
+                                                </DrawingGroup>
+                                            </DrawingBrush.Drawing>
+                                        </DrawingBrush>
+                                    </Rectangle.Fill>
+                                    <Rectangle.RenderTransform><TranslateTransform x:Name="RouteX" /></Rectangle.RenderTransform>
+                                </Rectangle>
+                                <!-- les traînées de vent derrière le car -->
+                                <Rectangle x:Name="Trait1" Canvas.Left="90" Canvas.Top="98" Width="110" Height="2" Opacity="0">
+                                    <Rectangle.Fill><LinearGradientBrush StartPoint="0,0" EndPoint="1,0"><GradientStop Color="#0094A3B8" Offset="0" /><GradientStop Color="#94A3B8" Offset="1" /></LinearGradientBrush></Rectangle.Fill>
+                                    <Rectangle.RenderTransform><TranslateTransform x:Name="Vent1" /></Rectangle.RenderTransform>
+                                </Rectangle>
+                                <Rectangle x:Name="Trait2" Canvas.Left="120" Canvas.Top="120" Width="140" Height="2" Opacity="0">
+                                    <Rectangle.Fill><LinearGradientBrush StartPoint="0,0" EndPoint="1,0"><GradientStop Color="#0094A3B8" Offset="0" /><GradientStop Color="#94A3B8" Offset="1" /></LinearGradientBrush></Rectangle.Fill>
+                                    <Rectangle.RenderTransform><TranslateTransform x:Name="Vent2" /></Rectangle.RenderTransform>
+                                </Rectangle>
+                                <Rectangle x:Name="Trait3" Canvas.Left="100" Canvas.Top="140" Width="90" Height="2" Opacity="0">
+                                    <Rectangle.Fill><LinearGradientBrush StartPoint="0,0" EndPoint="1,0"><GradientStop Color="#0094A3B8" Offset="0" /><GradientStop Color="#94A3B8" Offset="1" /></LinearGradientBrush></Rectangle.Fill>
+                                    <Rectangle.RenderTransform><TranslateTransform x:Name="Vent3" /></Rectangle.RenderTransform>
+                                </Rectangle>
 
-                            <!-- le car (dessin au trait), déplacé par BusX -->
-                            <Viewbox Canvas.Left="-75" Canvas.Top="16" Width="150" Height="82">
-                                <Viewbox.RenderTransform><TranslateTransform x:Name="BusX" /></Viewbox.RenderTransform>
-                                <Canvas Width="440" Height="240">
-                                    <Path Fill="{StaticResource Blanc}" Stroke="{StaticResource Ambre}" StrokeThickness="7" StrokeLineJoin="Round"
-                                          Data="M 30,60 Q 30,36 54,36 H 370 Q 400,36 410,64 L 420,120 V 158 Q 420,166 412,166 H 38 Q 30,166 30,158 Z" />
-                                    <Rectangle Canvas.Left="52" Canvas.Top="58" Width="56" Height="44" RadiusX="6" RadiusY="6" Fill="{StaticResource Doux}" Stroke="{StaticResource Ambre}" StrokeThickness="7" />
-                                    <Rectangle Canvas.Left="122" Canvas.Top="58" Width="56" Height="44" RadiusX="6" RadiusY="6" Fill="{StaticResource Doux}" Stroke="{StaticResource Ambre}" StrokeThickness="7" />
-                                    <Rectangle Canvas.Left="192" Canvas.Top="58" Width="56" Height="44" RadiusX="6" RadiusY="6" Fill="{StaticResource Doux}" Stroke="{StaticResource Ambre}" StrokeThickness="7" />
-                                    <Rectangle Canvas.Left="290" Canvas.Top="58" Width="44" Height="96" RadiusX="5" RadiusY="5" Fill="{StaticResource Doux}" Stroke="{StaticResource Ambre}" StrokeThickness="7" />
-                                    <Path Fill="{StaticResource Doux}" Stroke="{StaticResource Ambre}" StrokeThickness="7" StrokeLineJoin="Round" Data="M 350,58 H 390 Q 398,58 401,68 L 408,102 H 350 Z" />
-                                    <Line X1="30" Y1="128" X2="280" Y2="128" Stroke="{StaticResource Ambre}" StrokeThickness="5" />
-                                    <!-- roues : elles tournent autour de leur centre -->
-                                    <Canvas Canvas.Left="74" Canvas.Top="146" Width="52" Height="52">
-                                        <Canvas.RenderTransform><RotateTransform x:Name="Roue1" CenterX="26" CenterY="26" /></Canvas.RenderTransform>
-                                        <Ellipse Width="52" Height="52" Fill="{StaticResource Blanc}" Stroke="{StaticResource Ambre}" StrokeThickness="7" />
-                                        <Path Stroke="{StaticResource Ambre}" StrokeThickness="5" Data="M 26,4 V 48 M 4,26 H 48" />
+                                <!-- l'autocar TransGest -->
+                                <Canvas Canvas.Left="240" Canvas.Top="70" Width="300" Height="104">
+                                    <Path Fill="#F8FAFC" Stroke="#CBD5E1" StrokeThickness="1" Data="M8,18 Q8,6 20,6 H236 Q256,6 268,22 L290,58 Q294,64 294,72 V80 Q294,86 288,86 H14 Q8,86 8,80 Z" />
+                                    <Path Fill="#1E293B" Data="M18,16 H238 Q248,16 254,26 L270,50 H18 Z" />
+                                    <Path Stroke="#F8FAFC" StrokeThickness="3" Data="M78,16 V50 M140,16 V50 M202,16 V50" />
+                                    <Rectangle Canvas.Left="8" Canvas.Top="60" Width="286" Height="6" Fill="{StaticResource Ambre}" />
+                                    <Rectangle Canvas.Left="226" Canvas.Top="54" Width="3" Height="30" Fill="#CBD5E1" />
+                                    <Rectangle Canvas.Left="284" Canvas.Top="68" Width="8" Height="4" RadiusX="2" RadiusY="2" Fill="#FBBF24" />
+                                    <Rectangle Canvas.Left="8" Canvas.Top="70" Width="5" Height="6" Fill="#DC2626" />
+                                    <Canvas Canvas.Left="49" Canvas.Top="71" Width="30" Height="30">
+                                        <Canvas.RenderTransform><RotateTransform x:Name="Roue1" CenterX="15" CenterY="15" /></Canvas.RenderTransform>
+                                        <Ellipse Width="30" Height="30" Fill="#111827" />
+                                        <Ellipse Canvas.Left="7" Canvas.Top="7" Width="16" Height="16" Fill="#9CA3AF" />
+                                        <Rectangle Canvas.Left="13.5" Canvas.Top="7" Width="3" Height="16" Fill="#4B5563" />
                                     </Canvas>
-                                    <Canvas Canvas.Left="326" Canvas.Top="146" Width="52" Height="52">
-                                        <Canvas.RenderTransform><RotateTransform x:Name="Roue2" CenterX="26" CenterY="26" /></Canvas.RenderTransform>
-                                        <Ellipse Width="52" Height="52" Fill="{StaticResource Blanc}" Stroke="{StaticResource Ambre}" StrokeThickness="7" />
-                                        <Path Stroke="{StaticResource Ambre}" StrokeThickness="5" Data="M 26,4 V 48 M 4,26 H 48" />
+                                    <Canvas Canvas.Left="221" Canvas.Top="71" Width="30" Height="30">
+                                        <Canvas.RenderTransform><RotateTransform x:Name="Roue2" CenterX="15" CenterY="15" /></Canvas.RenderTransform>
+                                        <Ellipse Width="30" Height="30" Fill="#111827" />
+                                        <Ellipse Canvas.Left="7" Canvas.Top="7" Width="16" Height="16" Fill="#9CA3AF" />
+                                        <Rectangle Canvas.Left="13.5" Canvas.Top="7" Width="3" Height="16" Fill="#4B5563" />
                                     </Canvas>
                                 </Canvas>
-                            </Viewbox>
-
-                            <!-- les arrêts -->
-                            <Ellipse Canvas.Left="-7" Canvas.Top="92" Width="14" Height="14" Fill="{StaticResource Blanc}" Stroke="{StaticResource Ambre}" StrokeThickness="3" />
-                            <Ellipse Canvas.Left="143" Canvas.Top="92" Width="14" Height="14" Fill="{StaticResource Blanc}" Stroke="{StaticResource Ambre}" StrokeThickness="3" />
-                            <Ellipse Canvas.Left="293" Canvas.Top="92" Width="14" Height="14" Fill="{StaticResource Blanc}" Stroke="{StaticResource Ambre}" StrokeThickness="3" />
-                            <Ellipse Canvas.Left="443" Canvas.Top="92" Width="14" Height="14" Fill="{StaticResource Blanc}" Stroke="{StaticResource Ambre}" StrokeThickness="3" />
-                            <StackPanel Canvas.Left="-70" Canvas.Top="112" Width="140">
-                                <TextBlock Text="Yaoundé" FontSize="13" FontWeight="SemiBold" Foreground="{StaticResource Texte}" HorizontalAlignment="Center" />
-                                <TextBlock Text="Mvan" FontSize="12" Foreground="{StaticResource Discret}" HorizontalAlignment="Center" />
-                            </StackPanel>
-                            <TextBlock Canvas.Left="80" Canvas.Top="112" Width="140" TextAlignment="Center" Text="Boumnyebel" FontSize="13" FontWeight="SemiBold" Foreground="{StaticResource Texte}" />
-                            <TextBlock Canvas.Left="230" Canvas.Top="112" Width="140" TextAlignment="Center" Text="Édéa" FontSize="13" FontWeight="SemiBold" Foreground="{StaticResource Texte}" />
-                            <StackPanel Canvas.Left="380" Canvas.Top="112" Width="140">
-                                <TextBlock Text="Douala" FontSize="13" FontWeight="SemiBold" Foreground="{StaticResource Texte}" HorizontalAlignment="Center" />
-                                <TextBlock Text="Akwa" FontSize="12" Foreground="{StaticResource Discret}" HorizontalAlignment="Center" />
-                            </StackPanel>
-                        </Canvas>
+                            </Canvas>
+                        </Border>
+                        <DockPanel Margin="0,10,0,0">
+                            <TextBlock DockPanel.Dock="Left" FontSize="13"><Run Text="Yaoundé " FontWeight="SemiBold" Foreground="{StaticResource Texte}" /><Run Text="Mvan" Foreground="{StaticResource Discret}" /></TextBlock>
+                            <TextBlock DockPanel.Dock="Right" FontSize="13"><Run Text="Douala " FontWeight="SemiBold" Foreground="{StaticResource Texte}" /><Run Text="Akwa" Foreground="{StaticResource Discret}" /></TextBlock>
+                            <TextBlock Text="Boumnyebel · Édéa" FontSize="13" Foreground="{StaticResource Discret}" HorizontalAlignment="Center" />
+                        </DockPanel>
                     </StackPanel>
                 </Border>
             </Grid>

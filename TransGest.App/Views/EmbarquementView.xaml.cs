@@ -21,5 +21,14 @@ public partial class EmbarquementView : UserControl, IFermable
     private void OnRefocus(object sender, RoutedEventArgs e) =>
         Dispatcher.InvokeAsync(() => Scan.Focus(), DispatcherPriority.Input);
 
+    /// <summary>Embarquement des passagers ou chargement des colis (la colonne du milieu change).</summary>
+    private void OnOnglet(object sender, RoutedEventArgs e)
+    {
+        if (ZoneScan == null || ZoneColis == null) return;   // pendant InitializeComponent
+        bool colis = OngletColis.IsChecked == true;
+        ZoneColis.Visibility = colis ? Visibility.Visible : Visibility.Collapsed;
+        ZoneScan.Visibility = colis ? Visibility.Collapsed : Visibility.Visible;
+    }
+
     public void Fermer() => _vm.Fermer();
 }

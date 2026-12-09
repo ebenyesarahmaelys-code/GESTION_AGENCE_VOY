@@ -4,14 +4,24 @@
 
     <!-- Écran du contrôleur : 1) le voyage  2) scanner billet ou bagage  3) la liste des passagers en direct -->
     <Grid Margin="20">
+        <Grid.RowDefinitions>
+            <RowDefinition Height="Auto" />
+            <RowDefinition Height="*" />
+        </Grid.RowDefinitions>
         <Grid.ColumnDefinitions>
             <ColumnDefinition Width="280" />
             <ColumnDefinition Width="*" />
             <ColumnDefinition Width="380" />
         </Grid.ColumnDefinitions>
 
+        <!-- Deux parties : l'embarquement des passagers et le chargement des colis -->
+        <StackPanel Grid.ColumnSpan="3" Orientation="Horizontal" Margin="0,0,0,14">
+            <RadioButton x:Name="OngletPassagers" Style="{StaticResource Pastille}" GroupName="OngletControleur" Content="Embarquement des passagers" IsChecked="True" Checked="OnOnglet" />
+            <RadioButton x:Name="OngletColis" Style="{StaticResource Pastille}" GroupName="OngletControleur" Content="Chargement des colis" Checked="OnOnglet" />
+        </StackPanel>
+
         <!-- ============ 1. LES VOYAGES DU JOUR ============ -->
-        <Border Style="{StaticResource Carte}" Padding="14">
+        <Border Grid.Row="1" Style="{StaticResource Carte}" Padding="14">
             <DockPanel>
                 <TextBlock DockPanel.Dock="Top" Text="1 · VOYAGE À EMBARQUER" Style="{StaticResource Etiquette}" Margin="4,0,0,10" />
                 <TextBlock DockPanel.Dock="Top" Text="Aucun voyage programmé aujourd'hui." TextWrapping="Wrap" Foreground="{StaticResource Discret}" Margin="4"
@@ -52,8 +62,73 @@
             </DockPanel>
         </Border>
 
+        <!-- ============ 2 bis. LES COLIS DU VOYAGE (cliquer = dans la soute) ============ -->
+        <Border x:Name="ZoneColis" Grid.Row="1" Grid.Column="1" Style="{StaticResource Carte}" Margin="16,0" Padding="22" Visibility="Collapsed">
+            <DockPanel>
+                <StackPanel DockPanel.Dock="Top" Margin="0,0,0,12">
+                    <TextBlock Text="2 · CHARGEMENT DES COLIS" Style="{StaticResource Etiquette}" />
+                    <TextBlock Text="{Binding TitreVoyage}" FontSize="20" FontWeight="Bold" Foreground="{StaticResource Texte}" />
+                    <TextBlock Text="Cliquez sur un colis quand il est dans la soute. Un colis pas coché au GO part avec le départ suivant."
+                               FontSize="13" Foreground="{StaticResource Discret}" TextWrapping="Wrap" Margin="0,2,0,0" />
+                </StackPanel>
+                <TextBlock DockPanel.Dock="Top" Text="Aucun colis pour ce voyage." Foreground="{StaticResource Discret}"
+                           Visibility="{Binding AucunColis, Converter={StaticResource BoolVersVisible}}" />
+                <ScrollViewer VerticalScrollBarVisibility="Auto">
+                    <ItemsControl ItemsSource="{Binding ColisVoyage}">
+                        <ItemsControl.ItemTemplate>
+                            <DataTemplate>
+                                <Button Command="{Binding DataContext.CocherColisCommand, RelativeSource={RelativeSource AncestorType=UserControl}}" CommandParameter="{Binding}"
+                                        Cursor="Hand" Margin="0,0,0,6">
+                                    <Button.Template>
+                                        <ControlTemplate TargetType="Button">
+                                            <Border x:Name="Case" Background="{StaticResource Panneau2}" BorderBrush="{StaticResource Bordure}" BorderThickness="1" CornerRadius="10" Padding="12,10">
+                                                <ContentPresenter />
+                                            </Border>
+                                            <ControlTemplate.Triggers>
+                                                <Trigger Property="IsMouseOver" Value="True"><Setter TargetName="Case" Property="BorderBrush" Value="{StaticResource Ambre}" /></Trigger>
+                                            </ControlTemplate.Triggers>
+                                        </ControlTemplate>
+                                    </Button.Template>
+                                    <Grid>
+                                        <Grid.ColumnDefinitions>
+                                            <ColumnDefinition Width="40" />
+                                            <ColumnDefinition Width="100" />
+                                            <ColumnDefinition Width="*" />
+                                            <ColumnDefinition Width="Auto" />
+                                        </Grid.ColumnDefinitions>
+                                        <Border Width="24" Height="24" CornerRadius="6" BorderThickness="1.5" VerticalAlignment="Center">
+                                            <Border.Style>
+                                                <Style TargetType="Border">
+                                                    <Setter Property="BorderBrush" Value="{StaticResource Bordure2}" />
+                                                    <Setter Property="Background" Value="Transparent" />
+                                                    <Style.Triggers>
+                                                        <DataTrigger Binding="{Binding Charge}" Value="True">
+                                                            <Setter Property="Background" Value="{StaticResource Ambre}" />
+                                                            <Setter Property="BorderBrush" Value="{StaticResource Ambre}" />
+                                                        </DataTrigger>
+                                                    </Style.Triggers>
+                                                </Style>
+                                            </Border.Style>
+                                            <Path Data="M 5,12 L 9,16 L 17,7" Stroke="White" StrokeThickness="2.4" Width="14" Height="11" Stretch="Uniform"
+                                                  Visibility="{Binding Charge, Converter={StaticResource BoolVersVisible}}" />
+                                        </Border>
+                                        <TextBlock Grid.Column="1" Text="{Binding Code}" FontFamily="{StaticResource Mono}" FontWeight="Bold" Foreground="{StaticResource Texte}" VerticalAlignment="Center" />
+                                        <StackPanel Grid.Column="2">
+                                            <TextBlock Text="{Binding Qui}" Foreground="{StaticResource Texte}" FontWeight="SemiBold" />
+                                            <TextBlock Text="{Binding Detail}" FontSize="12" Foreground="{StaticResource Discret}" />
+                                        </StackPanel>
+                                        <TextBlock Grid.Column="3" Text="{Binding Etat}" FontSize="11" FontWeight="Bold" Foreground="{StaticResource Ambre}" VerticalAlignment="Center" />
+                                    </Grid>
+                                </Button>
+                            </DataTemplate>
+                        </ItemsControl.ItemTemplate>
+                    </ItemsControl>
+                </ScrollViewer>
+            </DockPanel>
+        </Border>
+
         <!-- ============ 2. LE SCAN ============ -->
-        <Border Grid.Column="1" Style="{StaticResource Carte}" Margin="16,0" Padding="28">
+        <Border x:Name="ZoneScan" Grid.Row="1" Grid.Column="1" Style="{StaticResource Carte}" Margin="16,0" Padding="28">
             <ScrollViewer VerticalScrollBarVisibility="Auto">
             <StackPanel>
                 <TextBlock Text="2 · SCANNER" Style="{StaticResource Etiquette}" />
@@ -153,11 +228,39 @@
         </Border>
 
         <!-- ============ 3. LES PASSAGERS EN DIRECT ============ -->
-        <Border Grid.Column="2" Style="{StaticResource Carte}" Padding="18">
+        <Border Grid.Row="1" Grid.Column="2" Style="{StaticResource Carte}" Padding="18">
             <DockPanel>
+                <!-- Avant le départ : passagers, colis, et le GO -->
+                <Border DockPanel.Dock="Top" Background="{StaticResource Panneau2}" CornerRadius="12" Padding="14" Margin="0,0,0,16">
+                    <StackPanel>
+                        <TextBlock Text="AVANT LE DÉPART" Style="{StaticResource Etiquette}" />
+                        <UniformGrid Columns="2" Margin="0,0,0,10">
+                            <StackPanel>
+                                <TextBlock Text="PASSAGERS" FontSize="11" Foreground="{StaticResource Discret}" />
+                                <TextBlock Text="{Binding Compteur}" FontFamily="{StaticResource Mono}" FontSize="16" FontWeight="Bold" Foreground="{StaticResource Texte}" />
+                            </StackPanel>
+                            <StackPanel>
+                                <TextBlock Text="COLIS CHARGÉS" FontSize="11" Foreground="{StaticResource Discret}" />
+                                <TextBlock Text="{Binding CompteurColis}" FontFamily="{StaticResource Mono}" FontSize="16" FontWeight="Bold" Foreground="{StaticResource Texte}" />
+                            </StackPanel>
+                        </UniformGrid>
+                        <TextBlock Text="{Binding ConseilDepart}" FontSize="12" Foreground="{StaticResource Texte2}" TextWrapping="Wrap" Margin="0,0,0,10" />
+                        <Button Content="{Binding LibelleGo}" Height="50" FontSize="16" Command="{Binding GoCommand}">
+                            <Button.Style>
+                                <Style TargetType="Button" BasedOn="{StaticResource BoutonPrincipal}">
+                                    <Style.Triggers>
+                                        <DataTrigger Binding="{Binding DejaParti}" Value="True">
+                                            <Setter Property="Background" Value="{StaticResource Vert}" />
+                                        </DataTrigger>
+                                    </Style.Triggers>
+                                </Style>
+                            </Button.Style>
+                        </Button>
+                        <TextBlock Text="{Binding MessageDepart}" FontSize="12" Foreground="{StaticResource Vert}" TextWrapping="Wrap" Margin="0,8,0,0" />
+                    </StackPanel>
+                </Border>
                 <StackPanel DockPanel.Dock="Top" Margin="0,0,0,12">
                     <TextBlock Text="3 · PASSAGERS DU VOYAGE" Style="{StaticResource Etiquette}" />
-                    <TextBlock Text="{Binding Compteur}" FontFamily="{StaticResource Mono}" FontSize="24" FontWeight="Bold" Foreground="{StaticResource Texte}" />
                     <ProgressBar Value="{Binding Pourcentage, Mode=OneWay}" Maximum="100" Height="6" Margin="0,8,0,0"
                                  Background="{StaticResource Bordure}" Foreground="{StaticResource Vert}" BorderThickness="0" />
                 </StackPanel>

@@ -50,7 +50,8 @@ public partial class ClientWindow : Window
             if ((e.PropertyName is null or nameof(ClientViewModel.Connecte)) && Services.Session.Client is { } c && _clocheClient != c.Id)
             {
                 _clocheClient = c.Id;
-                Notifications.Configurer(() => Services.Session.Communication.PourClient(c.Id), $"C{c.Id}");
+                Notifications.Configurer(() => Services.Session.Communication.PourClient(c.Id), $"C{c.Id}",
+                    () => Services.Session.Communication.PourClient(c.Id, 2000));
             }
         };
         // En anglais, on retraduit régulièrement (les listes créent de nouveaux éléments)
@@ -70,6 +71,14 @@ public partial class ClientWindow : Window
         MotDePasseConnexion.Clear();
     }
 
+    // >>> FONCTIONNALITE : MOT DE PASSE OUBLIÉ (code par e-mail)
+    private void OnMotDePasseOublie(object sender, RoutedEventArgs e)
+    {
+        var fenetre = new MotDePasseOublieWindow(_vm.Telephone) { Owner = this };
+        if (fenetre.ShowDialog() == true) _vm.Telephone = fenetre.TelephoneChange;
+        MotDePasseConnexion.Focus();
+    }
+
     private void OnConnexionKeyDown(object sender, KeyEventArgs e)
     {
         if (e.Key == Key.Enter) OnConnexionClick(sender, e);
@@ -80,6 +89,14 @@ public partial class ClientWindow : Window
         _vm.InscriptionCommand.Execute(MotDePasseInscription.Password);
         MotDePasseInscription.Clear();
     }
+
+    /// <summary>Page de connexion : la ville cliquée s'affiche sur le panneau du car.</summary>
+    private void OnVilleClick(object sender, RoutedEventArgs e)
+    {
+        if (sender is System.Windows.Controls.Button { Content: string ville }) PanneauVille.Text = ville.ToUpperInvariant();
+    }
+
+    private void OnToutVoir(object sender, RoutedEventArgs e) => OngletVoyages.IsChecked = true;
 
     private void OnOnglet(object sender, RoutedEventArgs e)
     {

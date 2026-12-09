@@ -36,7 +36,7 @@ public partial class GestionView : UserControl, IFermable
     private void OnOnglet(object sender, RoutedEventArgs e)
     {
         if (ZoneJournal == null || ZoneCarte == null || ZoneClients == null) return;   // pendant InitializeComponent
-        Zone(OngletLignes, ZoneLignes, ref _lignes, () => new CrudView(new SectionPostes(), new SectionLignes()));
+        Zone(OngletLignes, ZoneLignes, ref _lignes, () => new CrudView(new SectionLignes(), new SectionPostes()));
         Zone(OngletCars, ZoneCars, ref _cars, () => new CrudView(new SectionCars(), new SectionChauffeurs()));
         Zone(OngletClients, ZoneClients, ref _clients, () => new CrudView(new SectionClients()));
         ZoneAssistant.Visibility = OngletAssistant.IsChecked == true ? Visibility.Visible : Visibility.Collapsed;

@@ -1,0 +1,149 @@
+<UserControl x:Class="TransGest.App.Views.ColisView"
+             xmlns="http://schemas.microsoft.com/winfx/2006/xaml/presentation"
+             xmlns:x="http://schemas.microsoft.com/winfx/2006/xaml">
+
+    <!-- Onglet « Colis » du caissier : enregistrer un colis, le remettre au destinataire, suivre les colis récents -->
+    <Grid>
+        <Grid.ColumnDefinitions>
+            <ColumnDefinition Width="*" />
+            <ColumnDefinition Width="400" />
+        </Grid.ColumnDefinitions>
+
+        <!-- ============ ENREGISTRER UN COLIS ============ -->
+        <Border Style="{StaticResource Carte}" Padding="22,18" Margin="0,0,16,0">
+            <DockPanel>
+                <TextBlock DockPanel.Dock="Top" Text="ENREGISTRER UN COLIS" Style="{StaticResource Etiquette}" Foreground="{StaticResource Ambre}" />
+                <!-- les colis récents en bas -->
+                <DockPanel DockPanel.Dock="Bottom" Height="190" Margin="0,14,0,0">
+                    <TextBlock DockPanel.Dock="Top" Text="COLIS RÉCENTS" Style="{StaticResource Etiquette}" />
+                    <ScrollViewer VerticalScrollBarVisibility="Auto">
+                        <ItemsControl ItemsSource="{Binding Recents}">
+                            <ItemsControl.ItemTemplate>
+                                <DataTemplate>
+                                    <Border BorderBrush="{StaticResource Panneau2}" BorderThickness="0,1,0,0" Padding="0,7">
+                                        <Grid>
+                                            <Grid.ColumnDefinitions>
+                                                <ColumnDefinition Width="90" />
+                                                <ColumnDefinition Width="*" />
+                                                <ColumnDefinition Width="100" />
+                                                <ColumnDefinition Width="Auto" />
+                                            </Grid.ColumnDefinitions>
+                                            <TextBlock Text="{Binding Code}" FontFamily="{StaticResource Mono}" FontWeight="Bold" Foreground="{StaticResource Texte}" VerticalAlignment="Center" />
+                                            <StackPanel Grid.Column="1">
+                                                <TextBlock Text="{Binding Qui}" Foreground="{StaticResource Texte}" TextTrimming="CharacterEllipsis" />
+                                                <TextBlock Text="{Binding Detail}" FontSize="12" Foreground="{StaticResource Discret}" TextTrimming="CharacterEllipsis" />
+                                            </StackPanel>
+                                            <TextBlock Grid.Column="2" Text="{Binding Etat}" FontWeight="SemiBold" Foreground="{StaticResource Ambre}" VerticalAlignment="Center" />
+                                            <Button Grid.Column="3" Content="Étiquette" Style="{StaticResource BoutonContour}" Height="30" VerticalAlignment="Center"
+                                                    Command="{Binding DataContext.ImprimerCommand, RelativeSource={RelativeSource AncestorType=UserControl}}" CommandParameter="{Binding}" />
+                                        </Grid>
+                                    </Border>
+                                </DataTemplate>
+                            </ItemsControl.ItemTemplate>
+                        </ItemsControl>
+                    </ScrollViewer>
+                </DockPanel>
+
+                <ScrollViewer VerticalScrollBarVisibility="Auto">
+                    <StackPanel Margin="0,10,0,0">
+                        <Grid>
+                            <Grid.ColumnDefinitions>
+                                <ColumnDefinition Width="*" />
+                                <ColumnDefinition Width="20" />
+                                <ColumnDefinition Width="*" />
+                            </Grid.ColumnDefinitions>
+                            <StackPanel>
+                                <TextBlock Text="Expéditeur" FontWeight="Bold" Foreground="{StaticResource Texte}" Margin="0,0,0,8" />
+                                <TextBlock Text="NOM" Style="{StaticResource Etiquette}" />
+                                <TextBox Text="{Binding ExpNom, UpdateSourceTrigger=PropertyChanged}" Margin="0,0,0,8" />
+                                <TextBlock Text="TÉLÉPHONE" Style="{StaticResource Etiquette}" />
+                                <TextBox Text="{Binding ExpTel, UpdateSourceTrigger=PropertyChanged}" FontFamily="{StaticResource Mono}" Margin="0,0,0,8" />
+                                <TextBlock Text="E-MAIL" Style="{StaticResource Etiquette}" />
+                                <TextBox Text="{Binding ExpEmail, UpdateSourceTrigger=PropertyChanged}" Margin="0,0,0,8" />
+                                <TextBlock Text="N° CNI" Style="{StaticResource Etiquette}" />
+                                <TextBox Text="{Binding ExpCni, UpdateSourceTrigger=PropertyChanged}" FontFamily="{StaticResource Mono}" />
+                            </StackPanel>
+                            <StackPanel Grid.Column="2">
+                                <TextBlock Text="Destinataire" FontWeight="Bold" Foreground="{StaticResource Texte}" Margin="0,0,0,8" />
+                                <TextBlock Text="NOM" Style="{StaticResource Etiquette}" />
+                                <TextBox Text="{Binding DestNom, UpdateSourceTrigger=PropertyChanged}" Margin="0,0,0,8" />
+                                <TextBlock Text="TÉLÉPHONE" Style="{StaticResource Etiquette}" />
+                                <TextBox Text="{Binding DestTel, UpdateSourceTrigger=PropertyChanged}" FontFamily="{StaticResource Mono}" Margin="0,0,0,8" />
+                                <TextBlock Text="E-MAIL" Style="{StaticResource Etiquette}" />
+                                <TextBox Text="{Binding DestEmail, UpdateSourceTrigger=PropertyChanged}" Margin="0,0,0,8" />
+                                <TextBlock Text="Il reçoit un e-mail à chaque étape (enregistré, en route, arrivé) et retire le colis avec le code et sa CNI."
+                                           FontSize="12" Foreground="{StaticResource Discret}" TextWrapping="Wrap" />
+                            </StackPanel>
+                        </Grid>
+                        <Border Height="1" Background="{StaticResource Bordure}" Margin="0,14" />
+                        <Grid>
+                            <Grid.ColumnDefinitions>
+                                <ColumnDefinition Width="1.6*" />
+                                <ColumnDefinition Width="12" />
+                                <ColumnDefinition Width="*" />
+                                <ColumnDefinition Width="12" />
+                                <ColumnDefinition Width="*" />
+                                <ColumnDefinition Width="12" />
+                                <ColumnDefinition Width="Auto" />
+                            </Grid.ColumnDefinitions>
+                            <StackPanel>
+                                <TextBlock Text="CONTENU" Style="{StaticResource Etiquette}" />
+                                <TextBox Text="{Binding Contenu, UpdateSourceTrigger=PropertyChanged}" />
+                            </StackPanel>
+                            <StackPanel Grid.Column="2">
+                                <TextBlock Text="POIDS (KG)" Style="{StaticResource Etiquette}" />
+                                <TextBox Text="{Binding Poids, UpdateSourceTrigger=PropertyChanged}" FontFamily="{StaticResource Mono}" />
+                            </StackPanel>
+                            <StackPanel Grid.Column="4">
+                                <TextBlock Text="VALEUR DÉCLARÉE" Style="{StaticResource Etiquette}" />
+                                <TextBox Text="{Binding Valeur, UpdateSourceTrigger=PropertyChanged}" FontFamily="{StaticResource Mono}" />
+                            </StackPanel>
+                            <CheckBox Grid.Column="6" Content="Fragile" IsChecked="{Binding Fragile}" VerticalAlignment="Bottom" Margin="0,0,0,10" />
+                        </Grid>
+                        <TextBlock Text="PART AVEC LE DÉPART" Style="{StaticResource Etiquette}" Margin="0,12,0,0" />
+                        <ComboBox ItemsSource="{Binding Departs}" SelectedItem="{Binding Depart}" DisplayMemberPath="Libelle" Height="40" />
+                    </StackPanel>
+                </ScrollViewer>
+            </DockPanel>
+        </Border>
+
+        <!-- ============ PRIX + PAIEMENT + RETRAIT ============ -->
+        <StackPanel Grid.Column="1">
+            <Border Style="{StaticResource Carte}" Padding="20" Margin="0,0,0,16">
+                <StackPanel>
+                    <TextBlock Text="PRIX" Style="{StaticResource Etiquette}" />
+                    <TextBlock Text="{Binding PrixTexte}" FontFamily="{StaticResource Mono}" FontSize="30" FontWeight="Bold" Foreground="{StaticResource Ambre}" />
+                    <TextBlock Text="{Binding DetailPrix}" FontSize="12" Foreground="{StaticResource Discret}" TextWrapping="Wrap" Margin="0,2,0,12" />
+                    <TextBlock Text="PAIEMENT" Style="{StaticResource Etiquette}" />
+                    <UniformGrid Columns="3" Margin="0,0,0,14">
+                        <RadioButton Style="{StaticResource Pastille}" GroupName="MoyenColis" Content="Espèces" IsChecked="{Binding Especes}" />
+                        <RadioButton Style="{StaticResource Pastille}" GroupName="MoyenColis" Content="Orange Money" IsChecked="{Binding OrangeMoney}" />
+                        <RadioButton Style="{StaticResource Pastille}" GroupName="MoyenColis" Content="MTN MoMo" IsChecked="{Binding MtnMomo}" />
+                    </UniformGrid>
+                    <Button Content="Encaisser et imprimer l'étiquette" Style="{StaticResource BoutonPrincipal}" Command="{Binding EnregistrerCommand}" />
+                    <TextBlock Text="{Binding Message}" TextWrapping="Wrap" FontSize="12" Margin="0,10,0,0">
+                        <TextBlock.Style>
+                            <Style TargetType="TextBlock">
+                                <Setter Property="Foreground" Value="{StaticResource Rouge}" />
+                                <Style.Triggers>
+                                    <DataTrigger Binding="{Binding MessageOk}" Value="True"><Setter Property="Foreground" Value="{StaticResource Vert}" /></DataTrigger>
+                                </Style.Triggers>
+                            </Style>
+                        </TextBlock.Style>
+                    </TextBlock>
+                </StackPanel>
+            </Border>
+            <Border Style="{StaticResource Carte}" Padding="20">
+                <StackPanel>
+                    <TextBlock Text="REMETTRE UN COLIS ARRIVÉ" Style="{StaticResource Etiquette}" Foreground="{StaticResource Ambre}" />
+                    <TextBlock Text="CODE DU COLIS" Style="{StaticResource Etiquette}" />
+                    <TextBox Text="{Binding CodeRetrait, UpdateSourceTrigger=PropertyChanged}" FontFamily="{StaticResource Mono}" CharacterCasing="Upper" Margin="0,0,0,8" />
+                    <TextBlock Text="CNI DU DESTINATAIRE (vérifiée)" Style="{StaticResource Etiquette}" />
+                    <TextBox Text="{Binding CniRetrait, UpdateSourceTrigger=PropertyChanged}" FontFamily="{StaticResource Mono}" Margin="0,0,0,12" />
+                    <Button Content="Remettre le colis" Style="{StaticResource BoutonContour}" Height="44" Command="{Binding RetirerCommand}" />
+                    <TextBlock Text="{Binding MessageRetrait}" FontSize="12" Foreground="{StaticResource Texte2}" TextWrapping="Wrap" Margin="0,10,0,0" />
+                </StackPanel>
+            </Border>
+        </StackPanel>
+    </Grid>
+</UserControl>

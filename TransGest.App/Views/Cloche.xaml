@@ -31,6 +31,7 @@
                         <Button Content="Tout marquer comme lu" Style="{StaticResource BoutonContour}" Height="30" FontSize="12" DockPanel.Dock="Right" Click="OnToutLu" />
                         <TextBlock Text="NOTIFICATIONS" Style="{StaticResource Etiquette}" VerticalAlignment="Center" Margin="0" />
                     </DockPanel>
+                    <Button DockPanel.Dock="Bottom" Content="Voir tout l'historique" Style="{StaticResource BoutonContour}" Height="34" Margin="0,10,0,0" Click="OnHistorique" />
                     <TextBlock x:Name="Vide" DockPanel.Dock="Top" Text="Aucune notification." Foreground="{StaticResource Discret}" />
                     <ScrollViewer VerticalScrollBarVisibility="Auto">
                         <ItemsControl x:Name="Liste">
