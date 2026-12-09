@@ -16,7 +16,10 @@ public class DepotBillets
         "SELECT Id, ReservationId, Numero, EmisLe, Statut FROM Billets ";
 
     // >>> FONCTIONNALITE : ÉMETTRE UN BILLET après le paiement
-    // Renvoie le billet, ou null si la réservation n'existe pas ou n'est pas payée.
+    /// <summary>
+    /// Émet le billet d'une réservation payée, avec un numéro unique du type TG-0712-YDE-0042.
+    /// Renvoie le billet existant s'il y en a déjà un, ou null si la réservation n'existe pas ou n'est pas payée.
+    /// </summary>
     public Billet? Emettre(int reservationId)
     {
         // Un billet existe déjà pour cette réservation : on le renvoie, sans en créer un second.
@@ -78,6 +81,7 @@ public class DepotBillets
     }
 
     // >>> FONCTIONNALITE : RETROUVER UN BILLET PAR RÉSERVATION
+    /// <summary>Cherche le billet d'une réservation ; renvoie null s'il n'y en a pas encore.</summary>
     public Billet? TrouverParReservation(int reservationId)
     {
         using var c = _db.Ouvrir();
@@ -87,6 +91,7 @@ public class DepotBillets
     }
 
     // >>> FONCTIONNALITE : RETROUVER UN BILLET PAR SON NUMÉRO
+    /// <summary>Cherche un billet par son numéro (utile à l'embarquement) ; renvoie null s'il n'existe pas.</summary>
     public Billet? TrouverParNumero(string numero)
     {
         if (string.IsNullOrWhiteSpace(numero)) return null;
