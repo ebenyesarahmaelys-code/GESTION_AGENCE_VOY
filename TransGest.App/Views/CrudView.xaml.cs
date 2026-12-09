@@ -156,22 +156,30 @@ public sealed class SectionChauffeurs : SectionCrud
 public sealed class SectionClients : SectionCrud
 {
     public override string Titre => "Clients";
-    public override string Aide => "Les voyageurs. Le bouton « Scanner la CNI » remplit le nom et le numéro avec la webcam ; la saisie manuelle reste possible.";
+    public override string Aide => "Les voyageurs. Le bouton « Scanner la CNI » remplit le nom et le numéro avec la webcam ; la saisie manuelle reste possible. Mot de passe oublié sans e-mail : vérifiez la CNI, choisissez le client, tapez un nouveau mot de passe et enregistrez.";
     public override bool Recherche => true;
     public override (string Entete, string Chemin)[] Colonnes => new[] { ("Nom", "Nom"), ("Téléphone", "Telephone"), ("N° CNI", "Cni"), ("E-mail", "Email") };
     public override Champ[] Champs() => new[]
     {
-        new Champ("nom", "NOM ET PRÉNOMS", Scanner: true), new Champ("tel", "TÉLÉPHONE"), new Champ("cni", "N° CNI", Mono: true), new Champ("email", "E-MAIL (facultatif)")
+        new Champ("nom", "NOM ET PRÉNOMS", Scanner: true), new Champ("tel", "TÉLÉPHONE"), new Champ("cni", "N° CNI", Mono: true), new Champ("email", "E-MAIL (facultatif)"),
+        // Secours du mot de passe oublié : l'agent vérifie la CNI du client puis lui donne un nouveau mot de passe pour l'espace voyageur
+        new Champ("mdp", "NOUVEAU MOT DE PASSE ESPACE VOYAGEUR (seulement s'il l'a oublié, après vérification de la CNI)", Mono: true)
     };
     public override System.Collections.IEnumerable Lister(string r) => Session.Admin.Clients(r);
     public override Dictionary<string, object?> Valeurs(object l)
     {
         var x = (Client)l;
-        return new() { ["nom"] = x.Nom, ["tel"] = x.Telephone, ["cni"] = x.Cni, ["email"] = x.Email };
+        return new() { ["nom"] = x.Nom, ["tel"] = x.Telephone, ["cni"] = x.Cni, ["email"] = x.Email, ["mdp"] = "" };
     }
     // Enregistrement par le dépôt des clients de Tracy (TransGest.Data/Depots/DepotClients.cs) ; l'e-mail est ajouté par l'application
     public override string? Ajouter(Func<string, string> t, Func<string, object?> c) => DepotsEquipe.AjouterClient(t("nom"), t("tel"), t("cni"), t("email"));
-    public override string? Modifier(object l, Func<string, string> t, Func<string, object?> c) => DepotsEquipe.ModifierClient(((Client)l).Id, t("nom"), t("tel"), t("cni"), t("email"));
+    public override string? Modifier(object l, Func<string, string> t, Func<string, object?> c)
+    {
+        int id = ((Client)l).Id;
+        string? erreur = DepotsEquipe.ModifierClient(id, t("nom"), t("tel"), t("cni"), t("email"));
+        if (erreur == null && t("mdp") != "") erreur = Session.Clients.DefinirMotDePasse(id, t("mdp"));
+        return erreur;
+    }
     public override string? Supprimer(object l) => DepotsEquipe.SupprimerClient(((Client)l).Id);
     public override string Nom(object l) => ((Client)l).Nom;
 }
