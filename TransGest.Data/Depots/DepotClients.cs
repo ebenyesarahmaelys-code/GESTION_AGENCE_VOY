@@ -5,12 +5,8 @@ using static TransGest.Data.BaseDeDonnees;
 namespace TransGest.Data.Depots;
 
 // =====================================================================
-// À COMPLÉTER : Ompiba (branche feature/crud-clients)
-// Copiez le modèle de DepotAgences.cs : mêmes vérifications, SQL avec paramètres (@x),
-// renvoyer null si tout va bien, sinon le message d'erreur,
-// et noter chaque ajout / modification / suppression avec _db.Journaliser(c, "...").
+// CRUD DES CLIENTS : Tracy (branche feature/crud-clients)
 // Règles : nom obligatoire ; numéro de CNI unique s'il est rempli.
-// À ajouter aussi : Client? TrouverParCni(string numeroCni) (utilisé au guichet et par le scan de la CNI).
 // =====================================================================
 public class DepotClients : IRepository<Client>
 {
@@ -18,17 +14,39 @@ public class DepotClients : IRepository<Client>
     public DepotClients(BaseDeDonnees db) => _db = db;
 
     // >>> FONCTIONNALITE : LISTER (Read)
-    public List<Client> Lister() => new(); // TODO Ompiba
+    public List<Client> Lister() => new(); // TODO
 
     // >>> FONCTIONNALITE : TROUVER (Read)
-    public Client? Trouver(int id) => null; // TODO Ompiba
+    public Client? Trouver(int id) => null; // TODO
 
     // >>> FONCTIONNALITE : AJOUTER (Create)
-    public string? Ajouter(Client entite) => "Ajouter : pas encore fait (Ompiba).";
+    public string? Ajouter(Client entite) => "Ajouter : pas encore fait.";
 
     // >>> FONCTIONNALITE : MODIFIER (Update)
-    public string? Modifier(Client entite) => "Modifier : pas encore fait (Ompiba).";
+    public string? Modifier(Client entite) => "Modifier : pas encore fait.";
 
     // >>> FONCTIONNALITE : SUPPRIMER (Delete)
-    public string? Supprimer(int id) => "Supprimer : pas encore fait (Ompiba).";
+    public string? Supprimer(int id) => "Supprimer : pas encore fait.";
+
+    // ------------------------------------------------------------------
+    // Règles de validation d'un client (renvoie null si tout est correct)
+    private static string? Verifier(Client c)
+    {
+        if (string.IsNullOrWhiteSpace(c.Nom)) return "Le nom du client est obligatoire.";
+        if (c.Nom.Trim().Length > 100) return "Le nom ne doit pas dépasser 100 caractères.";
+        if ((c.Telephone ?? "").Trim().Length > 20) return "Le téléphone ne doit pas dépasser 20 caractères.";
+        if ((c.NumeroCni ?? "").Trim().Length > 30) return "Le numéro de CNI ne doit pas dépasser 30 caractères.";
+        return null;
+    }
+
+    // Transforme une ligne du résultat SQL en objet Client.
+    // Ordre des colonnes du SELECT : 0 Id, 1 Nom, 2 Telephone, 3 NumeroCni
+    private static Client Lire(MySqlConnector.MySqlDataReader r) =>
+        new()
+        {
+            Id = r.GetInt32(0),
+            Nom = r.GetString(1),
+            Telephone = r.GetString(2),
+            NumeroCni = r.GetString(3)
+        };
 }
