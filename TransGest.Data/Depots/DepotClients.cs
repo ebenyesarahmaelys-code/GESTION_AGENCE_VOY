@@ -49,7 +49,17 @@ public class DepotClients : IRepository<Client>
     }
 
     // >>> FONCTIONNALITE : AJOUTER (Create)
-    public string? Ajouter(Client entite) => "Ajouter : pas encore fait.";
+    public string? Ajouter(Client cl)
+    {
+        string? erreur = Verifier(cl);
+        if (erreur != null) return erreur;
+        using var c = _db.Ouvrir();
+        Executer(c, "INSERT INTO Clients (Nom, Telephone, NumeroCni) VALUES (@n, @t, @cni)",
+            ("@n", cl.Nom.Trim()), ("@t", VideEnNull(cl.Telephone)), ("@cni", VideEnNull(cl.NumeroCni)));
+        cl.Id = (int)DernierId(c);
+        _db.Journaliser(c, $"Client ajouté : {cl.Nom}");
+        return null;
+    }
 
     // >>> FONCTIONNALITE : MODIFIER (Update)
     public string? Modifier(Client entite) => "Modifier : pas encore fait.";
@@ -67,6 +77,10 @@ public class DepotClients : IRepository<Client>
         if ((c.NumeroCni ?? "").Trim().Length > 30) return "Le numéro de CNI ne doit pas dépasser 30 caractères.";
         return null;
     }
+
+    // Un texte vide est enregistré comme NULL en base.
+    private static object VideEnNull(string? texte) =>
+        string.IsNullOrWhiteSpace(texte) ? DBNull.Value : texte.Trim();
 
     // Transforme une ligne du résultat SQL en objet Client.
     // Ordre des colonnes du SELECT : 0 Id, 1 Nom, 2 Telephone, 3 NumeroCni
