@@ -33,16 +33,44 @@ public class DepotChauffeurs : IRepository<Chauffeur>
         return r.Read() ? Lire(r) : null;
     }
 
-    // >>> FONCTIONNALITE : AJOUTER (Create)
-    public string? Ajouter(Chauffeur entite) => "Ajouter : pas encore fait (Louis).";
+    // >>> FONCTIONNALITE : AJOUTER UN CHAUFFEUR (Create)
+    public string? Ajouter(Chauffeur ch)
+    {
+        string? erreur = Verifier(ch);
+        if (erreur != null) return erreur;
+        using var c = _db.Ouvrir();
+        Executer(c, "INSERT INTO Chauffeurs (Nom, Telephone, NumeroPermis, AgenceId) VALUES (@n, @t, @p, @a)",
+            ("@n", ch.Nom), ("@t", ch.Telephone == "" ? null : ch.Telephone), ("@p", ch.NumeroPermis.Trim()), ("@a", ch.AgenceId));
+        ch.Id = (int)DernierId(c);
+        _db.Journaliser(c, $"Chauffeur ajouté : {ch.Nom}");
+        return null;
+    }
 
-    // >>> FONCTIONNALITE : MODIFIER (Update)
-    public string? Modifier(Chauffeur entite) => "Modifier : pas encore fait (Louis).";
+    // >>> FONCTIONNALITE : MODIFIER UN CHAUFFEUR (Update)
+    public string? Modifier(Chauffeur ch)
+    {
+        string? erreur = Verifier(ch);
+        if (erreur != null) return erreur;
+        using var c = _db.Ouvrir();
+        int n = Executer(c, "UPDATE Chauffeurs SET Nom = @n, Telephone = @t, NumeroPermis = @p, AgenceId = @a WHERE Id = @id",
+            ("@n", ch.Nom), ("@t", ch.Telephone == "" ? null : ch.Telephone), ("@p", ch.NumeroPermis.Trim()), ("@a", ch.AgenceId), ("@id", ch.Id));
+        if (n == 0) return "Chauffeur introuvable.";
+        _db.Journaliser(c, $"Chauffeur modifié : {ch.Nom}");
+        return null;
+    }
 
     // >>> FONCTIONNALITE : SUPPRIMER (Delete)
     public string? Supprimer(int id) => "Supprimer : pas encore fait (Louis).";
 
     // ------------------------------------------------------------------
+    private static string? Verifier(Chauffeur ch)
+    {
+        if (string.IsNullOrWhiteSpace(ch.Nom)) return "Le nom du chauffeur est obligatoire.";
+        if (string.IsNullOrWhiteSpace(ch.NumeroPermis)) return "Le numéro de permis est obligatoire.";
+        if (ch.AgenceId <= 0) return "L'agence du chauffeur est obligatoire.";
+        return null;
+    }
+
     // Le téléphone est facultatif : en base il peut valoir NULL, on le transforme en texte vide.
     private static Chauffeur Lire(MySqlConnector.MySqlDataReader r) =>
         new()
