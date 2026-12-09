@@ -150,6 +150,16 @@ public sealed class BaseDeDonnees
         if (Scalaire(c, "SELECT COUNT(*) FROM information_schema.COLUMNS WHERE TABLE_SCHEMA = DATABASE() AND TABLE_NAME = 'Clients' AND COLUMN_NAME = 'Cni'") > 0)
             Executer(c, "ALTER TABLE Clients CHANGE Cni NumeroCni VARCHAR(50) NULL");
 
+        // >>> Colonnes ajoutées pour les papiers des cars, le suivi des voyages (GO / arrivée) et la distance des lignes
+        AjouterColonne(c, "Vehicules", "FinVisite", "VARCHAR(10) NULL");
+        AjouterColonne(c, "Vehicules", "FinAssurance", "VARCHAR(10) NULL");
+        AjouterColonne(c, "Vehicules", "Kilometrage", "INT NOT NULL DEFAULT 0");
+        AjouterColonne(c, "Vehicules", "KmDerniereVidange", "INT NOT NULL DEFAULT 0");
+        AjouterColonne(c, "Chauffeurs", "FinPermis", "VARCHAR(10) NULL");
+        AjouterColonne(c, "Departs", "ParLe", "VARCHAR(19) NULL");
+        AjouterColonne(c, "Departs", "ArriveLe", "VARCHAR(19) NULL");
+        AjouterColonne(c, "Lignes", "DistanceKm", "INT NOT NULL DEFAULT 0");
+
         var sansLettre = new List<(int Id, int Agence, string Jour)>();
         using (var cmd = Commande(c, "SELECT Id, AgenceId, substr(DateHeure, 1, 10) FROM Departs WHERE Lettre IS NULL ORDER BY DateHeure, Id", null))
         using (var r = cmd.ExecuteReader())
@@ -157,6 +167,19 @@ public sealed class BaseDeDonnees
         foreach (var d in sansLettre)
             Executer(c, "UPDATE Departs SET Lettre = $l WHERE Id = $id", null, ("$l", LettreLibre(c, null, d.Agence, d.Jour)), ("$id", d.Id));
     }
+
+    /// <summary>Ajoute une colonne à une table existante si elle n'y est pas encore (base créée par une version précédente).</summary>
+    private static void AjouterColonne(MySqlConnection c, string table, string colonne, string definition)
+    {
+        if (Scalaire(c, "SELECT COUNT(*) FROM information_schema.COLUMNS WHERE TABLE_SCHEMA = DATABASE() AND TABLE_NAME = $t AND COLUMN_NAME = $c", null,
+                ("$t", table), ("$c", colonne)) == 0)
+            Executer(c, $"ALTER TABLE {table} ADD COLUMN {colonne} {definition}");
+    }
+
+    /// <summary>« 2026-12-09 » ↔ DateTime (dates sans heure : fin de visite technique, d'assurance, de permis).</summary>
+    internal static string? Jour(DateTime? d) => d?.ToString("yyyy-MM-dd", CultureInfo.InvariantCulture);
+    internal static DateTime? JourOuNull(object? v) =>
+        v is string s && s.Length >= 10 ? DateTime.ParseExact(s[..10], "yyyy-MM-dd", CultureInfo.InvariantCulture) : null;
 
     // ------------------------------------------------------------------
     // Les tables (créées une seule fois : IF NOT EXISTS)
@@ -258,6 +281,22 @@ public sealed class BaseDeDonnees
         CREATE TABLE IF NOT EXISTS NotificationsLues (
             NotificationId INT NOT NULL, Lecteur VARCHAR(100) NOT NULL,
             PRIMARY KEY (NotificationId, Lecteur), FOREIGN KEY (NotificationId) REFERENCES Notifications(Id));
+
+        CREATE TABLE IF NOT EXISTS Colis (
+            Id INT AUTO_INCREMENT PRIMARY KEY, Code VARCHAR(20) NOT NULL UNIQUE, DepartId INT NOT NULL,
+            ExpNom VARCHAR(150) NOT NULL, ExpTelephone VARCHAR(30) NOT NULL, ExpEmail VARCHAR(150), ExpCni VARCHAR(50),
+            DestNom VARCHAR(150) NOT NULL, DestTelephone VARCHAR(30) NOT NULL, DestEmail VARCHAR(150),
+            Contenu VARCHAR(200) NOT NULL, Poids DOUBLE NOT NULL, Valeur INT NOT NULL DEFAULT 0, Fragile INT NOT NULL DEFAULT 0,
+            Prix INT NOT NULL, Moyen INT NOT NULL, Statut INT NOT NULL DEFAULT 0, Charge INT NOT NULL DEFAULT 0,
+            CreeLe VARCHAR(19) NOT NULL, CreePar INT NULL, ParLe VARCHAR(19) NULL, ArriveLe VARCHAR(19) NULL,
+            RetireLe VARCHAR(19) NULL, RetirePar INT NULL, RetraitCni VARCHAR(50) NULL,
+            INDEX IX_Colis_Depart (DepartId), FOREIGN KEY (DepartId) REFERENCES Departs(Id));
+
+        CREATE TABLE IF NOT EXISTS ListeAttente (
+            Id INT AUTO_INCREMENT PRIMARY KEY, ClientId INT NOT NULL, DepartId INT NULL, LigneId INT NOT NULL, Jour VARCHAR(10) NOT NULL,
+            AutoProchain INT NOT NULL DEFAULT 0, InscritLe VARCHAR(19) NOT NULL, Statut INT NOT NULL DEFAULT 0,
+            ProposeDepartId INT NULL, ProposeSiege INT NULL, Expire VARCHAR(19) NULL,
+            INDEX IX_Attente (LigneId, Jour, Statut), FOREIGN KEY (ClientId) REFERENCES Clients(Id));
 
         CREATE TABLE IF NOT EXISTS RapportsEnvoyes (
             Id INT AUTO_INCREMENT PRIMARY KEY, AgenceId INT NOT NULL, Jour VARCHAR(10) NOT NULL,

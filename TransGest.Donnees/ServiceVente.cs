@@ -208,6 +208,9 @@ public class ServiceVente
                     $"Vente {string.Join(", ", billets.Select(b => b.Numero))} · sièges {string.Join(", ", billets.Select(b => b.Siege))}",
                     $"{depart.Ligne} {depart.DateHeure:HH:mm} · {Tarifs.Fcfa(total)} · {ModePaiement.Pour(demande.Moyen).Libelle}", maintenant);
 
+            // Liste d'attente : si ce client attendait une place sur ce voyage, il est servi
+            DepotAttente.MarquerServie(c, tx, clientId, depart.Id);
+
             tx.Commit();
             return new VenteResultat(true, "", reservation, billets, bagages);
         }
