@@ -13,8 +13,20 @@ public class DepotClients : IRepository<Client>
     private readonly BaseDeDonnees _db;
     public DepotClients(BaseDeDonnees db) => _db = db;
 
+    // Requête commune : les colonnes vides en base sont converties en texte vide.
+    private const string SelectClients =
+        "SELECT Id, Nom, IFNULL(Telephone,''), IFNULL(NumeroCni,'') FROM Clients ";
+
     // >>> FONCTIONNALITE : LISTER (Read)
-    public List<Client> Lister() => new(); // TODO
+    public List<Client> Lister()
+    {
+        using var c = _db.Ouvrir();
+        using var cmd = Commande(c, SelectClients + "ORDER BY Nom");
+        using var r = cmd.ExecuteReader();
+        var liste = new List<Client>();
+        while (r.Read()) liste.Add(Lire(r));
+        return liste;
+    }
 
     // >>> FONCTIONNALITE : TROUVER (Read)
     public Client? Trouver(int id) => null; // TODO
