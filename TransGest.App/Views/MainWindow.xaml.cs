@@ -36,7 +36,8 @@ public partial class MainWindow : Window
         };
 
         // La cloche : notifications du rôle et de l'agence de l'employé
-        Notifications.Configurer(() => Session.Communication.PourEmploye(u, Session.RoleActif), $"U{u.Id}");
+        Notifications.Configurer(() => Session.Communication.PourEmploye(u, Session.RoleActif), $"U{u.Id}",
+            () => Session.Communication.PourEmploye(u, Session.RoleActif, 2000));
         // Les promotions en cours s'affichent à la caisse et chez le chef d'agence
         if (Session.RoleActif is Role.Caissier or Role.ChefAgence)
         {

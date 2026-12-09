@@ -50,7 +50,8 @@ public partial class ClientWindow : Window
             if ((e.PropertyName is null or nameof(ClientViewModel.Connecte)) && Services.Session.Client is { } c && _clocheClient != c.Id)
             {
                 _clocheClient = c.Id;
-                Notifications.Configurer(() => Services.Session.Communication.PourClient(c.Id), $"C{c.Id}");
+                Notifications.Configurer(() => Services.Session.Communication.PourClient(c.Id), $"C{c.Id}",
+                    () => Services.Session.Communication.PourClient(c.Id, 2000));
             }
         };
         // En anglais, on retraduit régulièrement (les listes créent de nouveaux éléments)

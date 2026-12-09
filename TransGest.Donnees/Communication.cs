@@ -49,13 +49,13 @@ public class DepotCommunication
         Notifier(c, null, cible, titre, message, type);
     }
 
-    /// <summary>Les 50 dernières notifications d'un employé (selon son rôle et son agence).</summary>
-    public List<Notification> PourEmploye(Utilisateur u, Role role) =>
-        Lire($"U{u.Id}", "Employes", $"Role:{(int)role}", $"Agence:{u.AgenceId}", $"Utilisateur:{u.Id}");
+    /// <summary>Les dernières notifications d'un employé (selon son rôle et son agence) : 50 pour la cloche, plus pour l'historique.</summary>
+    public List<Notification> PourEmploye(Utilisateur u, Role role, int limite = 50) =>
+        Lire($"U{u.Id}", limite, "Employes", $"Role:{(int)role}", $"Agence:{u.AgenceId}", $"Utilisateur:{u.Id}");
 
-    public List<Notification> PourClient(int clientId) => Lire($"C{clientId}", "Clients", $"Client:{clientId}");
+    public List<Notification> PourClient(int clientId, int limite = 50) => Lire($"C{clientId}", limite, "Clients", $"Client:{clientId}");
 
-    private List<Notification> Lire(string lecteur, params string[] cibles)
+    private List<Notification> Lire(string lecteur, int limite, params string[] cibles)
     {
         using var c = _db.Ouvrir();
         var parametres = cibles.Select((x, i) => ($"$c{i}", (object?)x)).Append(("$l", lecteur)).ToArray();
@@ -63,7 +63,7 @@ public class DepotCommunication
             SELECT n.Id, n.Titre, n.Message, n.Type, n.Date,
                    EXISTS (SELECT 1 FROM NotificationsLues l WHERE l.NotificationId = n.Id AND l.Lecteur = $l)
             FROM Notifications n WHERE n.Cible IN ({string.Join(", ", cibles.Select((_, i) => $"$c{i}"))})
-            ORDER BY n.Id DESC LIMIT 50
+            ORDER BY n.Id DESC LIMIT {Math.Clamp(limite, 1, 5000)}
             """, null, parametres);
         var liste = new List<Notification>();
         using var r = cmd.ExecuteReader();
