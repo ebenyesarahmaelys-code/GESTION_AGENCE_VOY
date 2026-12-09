@@ -29,15 +29,23 @@ Plusieurs PC : voir `docs/INSTALLATION_RESEAU.md`.
 
 | Rôle | Ce qu'il peut faire |
 |---|---|
-| Caissier | Vendre des billets (plan du car, plusieurs passagers, bagages), payer en espèces, Orange Money ou MTN MoMo (code secret), scanner la CNI, annuler, reporter, confirmer les réservations en ligne, historique des ventes |
-| Chef d'agence | Programmer les départs, gérer les bus et chauffeurs de son agence, suivre les voyages, envoyer le rapport du jour à l'administrateur |
-| Contrôleur | Contrôler les billets à l'embarquement (QR code, le téléphone peut servir de scanner) |
-| Administrateur | Postes, lignes et tarifs, bus et chauffeurs, clients, comptes et rôles, promotions, règles de vente, rapports des agences, journal, statistiques |
-| Client | Créer un compte, réserver et payer en ligne, voir ses voyages, points fidélité |
+| Caissier | Vendre des billets (plan du car, plusieurs passagers, bagages), payer en espèces, Orange Money ou MTN MoMo (code secret), scanner la CNI, annuler, reporter, confirmer les réservations en ligne, historique des ventes. Le client fidèle est reconnu (téléphone, CNI ou nom) et sa réduction s'affiche toute seule. **Colis** : enregistrer un colis (prix selon le poids, étiquette PDF), le remettre au destinataire (code + CNI) |
+| Chef d'agence | Programmer les départs (recherche d'un bus ou d'un chauffeur ; ceux dont les papiers sont expirés sont grisés), gérer les bus et chauffeurs de son agence, suivre les voyages, confirmer l'**arrivée** des cars en route, suivre les **papiers et l'entretien** (visite technique, assurance, permis, vidange), envoyer le rapport du jour, carte du Cameroun |
+| Contrôleur | Embarquement des passagers (QR code, le téléphone peut servir de scanner), chargement des **colis**, bouton **GO** : le car part (il apparaît sur la carte) avec ses colis |
+| Administrateur | Lignes et tarifs, bus et chauffeurs (avec leurs papiers), clients, comptes et rôles, promotions (sans code), programme fidélité, règles de vente et tarif des colis, rapports, journal, statistiques |
+| Client | Créer un compte, réserver et payer en ligne (bande des 7 jours, propositions quand il n'y a aucun départ), **liste d'attente** sur un départ complet, voir ses voyages, suivre son car sur la carte, points fidélité, historique des notifications |
+
+Une seule agence : les comptes employés sont tous rattachés à l'agence ; les « villes desservies » servent seulement aux lignes.
 
 Mot de passe oublié : le voyageur reçoit un code par e-mail (Gmail de l'agence), ou passe au guichet avec sa CNI. Voir `docs/MOT_DE_PASSE_OUBLIE.md`.
 
-Promotions et fidélité : la meilleure promotion en cours s'applique toute seule. Les clients fidèles ont une réduction automatique (Argent à 40 points : -5 %, Or à 100 points : -10 %).
+Promotions et fidélité : la meilleure promotion en cours s'applique toute seule (aucun code à saisir). Fidélité : 5 points par voyage payé, -50 % sur le voyage suivant à 20 points, voyage gratuit à 40 points, puis le compteur repart à 0 (réglable par l'administrateur).
+
+Colis : l'expéditeur et le destinataire reçoivent un e-mail à chaque étape (enregistré, en route, arrivé, retiré). Le car part au GO du contrôleur et arrive quand le chef d'agence confirme (la gare d'arrivée l'appelle) ; sans GPS, sa position sur la carte est estimée d'après l'heure du GO.
+
+Liste d'attente : une place libérée (ou un car ajouté) est gardée 15 minutes pour le premier inscrit ; 2 h avant le départ, la liste se ferme et le prochain départ libre est proposé.
+
+Installation sur un PC sans outils : `setup/` (voir `docs/INSTALLATION_RESEAU.md`).
 
 ## Machines interconnectées
 
