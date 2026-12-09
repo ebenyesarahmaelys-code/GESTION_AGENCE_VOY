@@ -3,7 +3,7 @@ using static TransGest.Data.BaseDeDonnees;
 namespace TransGest.Data.Depots;
 
 // =====================================================================
-// À COMPLÉTER : Ompiba (branches feature/billets et feature/historique-ventes)
+// DÉPÔT DES BILLETS : Tracy (branche feature/billets)
 // Chaque action importante est notée avec _db.Journaliser(c, "...") (l'admin la voit en direct).
 // =====================================================================
 public class DepotBillets
@@ -11,12 +11,93 @@ public class DepotBillets
     private readonly BaseDeDonnees _db;
     public DepotBillets(BaseDeDonnees db) => _db = db;
 
-    // >>> FONCTIONNALITE : ÉMETTRE UN BILLET après le paiement
-    // TODO Ompiba : générer un numéro unique, ex. TG-0712-YDE-0042 (jour, mois, code agence, numéro),
-    // l'enregistrer dans la table Billets et renvoyer le billet.
-    public Billet? Emettre(int reservationId) => null;
+    // Requête commune pour lire les billets.
+    private const string SelectBillets =
+        "SELECT Id, ReservationId, Numero, EmisLe, Statut FROM Billets ";
 
-    // >>> FONCTIONNALITE : HISTORIQUE DES VENTES entre deux dates
-    // TODO Ompiba : réservations payées entre debut et fin, avec le client, le trajet, le montant et le vendeur.
-    public List<Reservation> Ventes(DateTime debut, DateTime fin) => new();
+    // >>> FONCTIONNALITE : ÉMETTRE UN BILLET après le paiement
+    // Renvoie le billet, ou null si la réservation n'existe pas ou n'est pas payée.
+    public Billet? Emettre(int reservationId)
+    {
+        // Un billet existe déjà pour cette réservation : on le renvoie, sans en créer un second.
+        var existant = TrouverParReservation(reservationId);
+        if (existant != null) return existant;
+
+        using var c = _db.Ouvrir();
+
+        // La réservation doit exister et être payée.
+        using var cmdStatut = Commande(c, "SELECT Statut FROM Reservations WHERE Id = @id", ("@id", reservationId));
+        object? statut = cmdStatut.ExecuteScalar();
+        if (statut == null) return null;
+        if ((StatutReservation)Convert.ToInt32(statut) != StatutReservation.Payee) return null;
+
+        // Code de l'agence de départ de la ligne (ex. YDE).
+        using var cmdCode = Commande(c,
+            "SELECT a.Code FROM Reservations r " +
+            "JOIN Departs d ON d.Id = r.DepartId " +
+            "JOIN Lignes l ON l.Id = d.LigneId " +
+            "JOIN Agences a ON a.Id = l.AgenceDepartId " +
+            "WHERE r.Id = @id", ("@id", reservationId));
+        string? codeAgence = cmdCode.ExecuteScalar() as string;
+        if (string.IsNullOrWhiteSpace(codeAgence)) return null;
+
+        // Numéro suivant : on compte les billets déjà émis aujourd'hui pour cette agence.
+        DateTime maintenant = DateTime.Now;
+        string prefixe = FormaterNumero(maintenant, codeAgence, 0);
+        prefixe = prefixe[..^4]; // on enlève le "0000" final
+        int rang = (int)Compter(c, "SELECT COUNT(*) FROM Billets WHERE Numero LIKE @p", ("@p", prefixe + "%")) + 1;
+        string numero = FormaterNumero(maintenant, codeAgence, rang);
+
+        Executer(c, "INSERT INTO Billets (ReservationId, Numero, EmisLe, Statut) VALUES (@r, @n, @e, @s)",
+            ("@r", reservationId), ("@n", numero), ("@e", maintenant), ("@s", (int)StatutBillet.Valide));
+        var billet = new Billet
+        {
+            Id = (int)DernierId(c),
+            ReservationId = reservationId,
+            Numero = numero,
+            EmisLe = maintenant,
+            Statut = StatutBillet.Valide
+        };
+        _db.Journaliser(c, $"Billet émis : {numero} (réservation n°{reservationId})");
+        return billet;
+    }
+
+    // >>> FONCTIONNALITE : RETROUVER UN BILLET PAR RÉSERVATION
+    public Billet? TrouverParReservation(int reservationId)
+    {
+        using var c = _db.Ouvrir();
+        using var cmd = Commande(c, SelectBillets + "WHERE ReservationId = @rid", ("@rid", reservationId));
+        using var r = cmd.ExecuteReader();
+        return r.Read() ? Lire(r) : null;
+    }
+
+    // >>> FONCTIONNALITE : RETROUVER UN BILLET PAR SON NUMÉRO
+    public Billet? TrouverParNumero(string numero)
+    {
+        if (string.IsNullOrWhiteSpace(numero)) return null;
+        using var c = _db.Ouvrir();
+        using var cmd = Commande(c, SelectBillets + "WHERE Numero = @num", ("@num", numero.Trim().ToUpperInvariant()));
+        using var r = cmd.ExecuteReader();
+        return r.Read() ? Lire(r) : null;
+    }
+
+    // >>> FONCTIONNALITE : HISTORIQUE DES VENTES entre deux dates (branche feature/historique-ventes)
+    public List<Reservation> Ventes(DateTime debut, DateTime fin) => new(); // TODO
+
+    // ------------------------------------------------------------------
+    // Forme du numéro de billet : TG-jjMM-CODEAGENCE-0000 (ex. TG-0712-YDE-0042)
+    private static string FormaterNumero(DateTime date, string codeAgence, int rang) =>
+        $"TG-{date:ddMM}-{codeAgence.Trim().ToUpperInvariant()}-{rang:0000}";
+
+    // Transforme une ligne du résultat SQL en objet Billet.
+    // Ordre des colonnes du SELECT : 0 Id, 1 ReservationId, 2 Numero, 3 EmisLe, 4 Statut
+    private static Billet Lire(MySqlConnector.MySqlDataReader r) =>
+        new()
+        {
+            Id = r.GetInt32(0),
+            ReservationId = r.GetInt32(1),
+            Numero = r.GetString(2),
+            EmisLe = r.GetDateTime(3),
+            Statut = (StatutBillet)r.GetInt32(4)
+        };
 }
