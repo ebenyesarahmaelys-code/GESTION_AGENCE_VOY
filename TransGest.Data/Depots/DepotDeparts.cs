@@ -79,6 +79,18 @@ public class DepotDeparts : IRepository<Depart>
         return liste;
     }
 
+    // >>> FONCTIONNALITE : CLOTURER UN DEPART (Update du statut)
+    // Un départ clôturé n'est plus en vente. On ne clôture qu'un départ encore ouvert.
+    public string? Cloturer(int departId)
+    {
+        using var c = _db.Ouvrir();
+        int n = Executer(c, "UPDATE Departs SET Statut = @nouveau WHERE Id = @id AND Statut = @ouvert",
+            ("@nouveau", (int)StatutDepart.Cloture), ("@id", departId), ("@ouvert", (int)StatutDepart.Ouvert));
+        if (n == 0) return "Départ introuvable ou déjà clôturé.";
+        _db.Journaliser(c, $"Départ clôturé (n°{departId})");
+        return null;
+    }
+
     // ------------------------------------------------------------------
     private static string? Verifier(Depart d)
     {
