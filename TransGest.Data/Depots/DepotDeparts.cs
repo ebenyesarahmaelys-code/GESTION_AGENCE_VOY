@@ -43,8 +43,21 @@ public class DepotDeparts : IRepository<Depart>
         return r.Read() ? Lire(r) : null;
     }
 
-    // >>> FONCTIONNALITE : AJOUTER (Create)
-    public string? Ajouter(Depart entite) => "Ajouter : pas encore fait (Louis).";
+    // >>> FONCTIONNALITE : CREER UN DEPART (Create)
+    public string? Ajouter(Depart d)
+    {
+        string? erreur = Verifier(d);
+        if (erreur != null) return erreur;
+        using var c = _db.Ouvrir();
+        erreur = VerifierLiens(c, d);
+        if (erreur != null) return erreur;
+        Executer(c, "INSERT INTO Departs (LigneId, VehiculeId, ChauffeurId, DateHeure, Statut) VALUES (@l, @v, @ch, @dh, @s)",
+            ("@l", d.LigneId), ("@v", d.VehiculeId), ("@ch", d.ChauffeurId), ("@dh", d.DateHeure), ("@s", (int)StatutDepart.Ouvert));
+        d.Id = (int)DernierId(c);
+        d.Statut = StatutDepart.Ouvert;
+        _db.Journaliser(c, $"Départ créé : {Trajet(c, d.LigneId)} le {d.DateHeure:dd/MM/yyyy HH:mm}");
+        return null;
+    }
 
     // >>> FONCTIONNALITE : MODIFIER (Update)
     public string? Modifier(Depart entite) => "Modifier : pas encore fait (Louis).";
@@ -53,6 +66,37 @@ public class DepotDeparts : IRepository<Depart>
     public string? Supprimer(int id) => "Supprimer : pas encore fait (Louis).";
 
     // ------------------------------------------------------------------
+    private static string? Verifier(Depart d)
+    {
+        if (d.LigneId <= 0) return "La ligne est obligatoire.";
+        if (d.VehiculeId <= 0) return "Le car est obligatoire.";
+        if (d.ChauffeurId <= 0) return "Le chauffeur est obligatoire.";
+        if (d.DateHeure <= DateTime.Now) return "La date et l'heure du départ doivent être dans le futur.";
+        return null;
+    }
+
+    // On vérifie que la ligne, le car et le chauffeur choisis existent vraiment.
+    private static string? VerifierLiens(MySqlConnection c, Depart d)
+    {
+        if (Compter(c, "SELECT COUNT(*) FROM Lignes WHERE Id = @id", ("@id", d.LigneId)) == 0) return "Cette ligne n'existe pas.";
+        if (Compter(c, "SELECT COUNT(*) FROM Vehicules WHERE Id = @id", ("@id", d.VehiculeId)) == 0) return "Ce car n'existe pas.";
+        if (Compter(c, "SELECT COUNT(*) FROM Chauffeurs WHERE Id = @id", ("@id", d.ChauffeurId)) == 0) return "Ce chauffeur n'existe pas.";
+        return null;
+    }
+
+    // Texte « Yaoundé → Douala » d'une ligne, utilisé pour le journal d'activité.
+    private static string Trajet(MySqlConnection c, int ligneId)
+    {
+        using var cmd = Commande(c, """
+            SELECT CONCAT(a1.Ville, ' → ', a2.Ville)
+            FROM Lignes l
+            JOIN Agences a1 ON a1.Id = l.AgenceDepartId
+            JOIN Agences a2 ON a2.Id = l.AgenceArriveeId
+            WHERE l.Id = @id
+            """, ("@id", ligneId));
+        return cmd.ExecuteScalar()?.ToString() ?? "";
+    }
+
     private static Depart Lire(MySqlDataReader r) =>
         new()
         {
