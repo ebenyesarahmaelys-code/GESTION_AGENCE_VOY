@@ -1,0 +1,201 @@
+<UserControl x:Class="TransGest.App.Views.EmbarquementView"
+             xmlns="http://schemas.microsoft.com/winfx/2006/xaml/presentation"
+             xmlns:x="http://schemas.microsoft.com/winfx/2006/xaml">
+
+    <!-- Écran du contrôleur : 1) le voyage  2) scanner billet ou bagage  3) la liste des passagers en direct -->
+    <Grid Margin="20">
+        <Grid.ColumnDefinitions>
+            <ColumnDefinition Width="280" />
+            <ColumnDefinition Width="*" />
+            <ColumnDefinition Width="380" />
+        </Grid.ColumnDefinitions>
+
+        <!-- ============ 1. LES VOYAGES DU JOUR ============ -->
+        <Border Style="{StaticResource Carte}" Padding="14">
+            <DockPanel>
+                <TextBlock DockPanel.Dock="Top" Text="1 · VOYAGE À EMBARQUER" Style="{StaticResource Etiquette}" Margin="4,0,0,10" />
+                <TextBlock DockPanel.Dock="Top" Text="Aucun voyage programmé aujourd'hui." TextWrapping="Wrap" Foreground="{StaticResource Discret}" Margin="4"
+                           Visibility="{Binding AucunVoyage, Converter={StaticResource BoolVersVisible}}" />
+                <ScrollViewer VerticalScrollBarVisibility="Auto">
+                    <ItemsControl ItemsSource="{Binding Voyages}">
+                        <ItemsControl.ItemTemplate>
+                            <DataTemplate>
+                                <Button Command="{Binding DataContext.ChoisirVoyageCommand, RelativeSource={RelativeSource AncestorType=UserControl}}"
+                                        CommandParameter="{Binding}" Cursor="Hand" Margin="0,0,0,8" Click="OnRefocus">
+                                    <Button.Template>
+                                        <ControlTemplate TargetType="Button">
+                                            <Border x:Name="Case" Background="{StaticResource Panneau2}" BorderBrush="{StaticResource Bordure}" BorderThickness="1" CornerRadius="10" Padding="12,10">
+                                                <ContentPresenter />
+                                            </Border>
+                                            <ControlTemplate.Triggers>
+                                                <Trigger Property="IsMouseOver" Value="True">
+                                                    <Setter TargetName="Case" Property="BorderBrush" Value="{StaticResource Ambre}" />
+                                                </Trigger>
+                                            </ControlTemplate.Triggers>
+                                        </ControlTemplate>
+                                    </Button.Template>
+                                    <StackPanel>
+                                        <DockPanel>
+                                            <TextBlock Text="{Binding Statut}" FontSize="10" FontWeight="Bold" Foreground="{StaticResource Discret}" DockPanel.Dock="Right" VerticalAlignment="Center" />
+                                            <TextBlock Text="{Binding Heure}" FontFamily="{StaticResource Mono}" FontSize="20" FontWeight="Bold" Foreground="{StaticResource Ambre}" />
+                                        </DockPanel>
+                                        <TextBlock Foreground="{StaticResource Texte}" FontWeight="SemiBold">
+                                            <Run Text="{Binding Ligne, Mode=OneWay}" /><Run Text="  " /><Run Text="{Binding Vague, Mode=OneWay}" Foreground="{StaticResource Discret}" />
+                                        </TextBlock>
+                                        <TextBlock Text="{Binding Vehicule}" FontSize="12" Foreground="{StaticResource Discret}" />
+                                    </StackPanel>
+                                </Button>
+                            </DataTemplate>
+                        </ItemsControl.ItemTemplate>
+                    </ItemsControl>
+                </ScrollViewer>
+            </DockPanel>
+        </Border>
+
+        <!-- ============ 2. LE SCAN ============ -->
+        <Border Grid.Column="1" Style="{StaticResource Carte}" Margin="16,0" Padding="28">
+            <ScrollViewer VerticalScrollBarVisibility="Auto">
+            <StackPanel>
+                <TextBlock Text="2 · SCANNER" Style="{StaticResource Etiquette}" />
+                <TextBlock Text="{Binding TitreVoyage}" FontSize="24" FontWeight="Bold" Foreground="{StaticResource Texte}" />
+                <TextBlock Text="{Binding SousTitreVoyage}" FontSize="13" Foreground="{StaticResource Discret}" Margin="0,2,0,22" />
+
+                <TextBlock Text="CODE D'EMBARQUEMENT (ex. A33), N° DE BILLET OU CODE BAGAGE" Style="{StaticResource Etiquette}" />
+                <Grid>
+                    <Grid.ColumnDefinitions>
+                        <ColumnDefinition Width="*" />
+                        <ColumnDefinition Width="Auto" />
+                    </Grid.ColumnDefinitions>
+                    <TextBox x:Name="Scan" Text="{Binding Code, UpdateSourceTrigger=PropertyChanged}" Height="56" FontSize="22"
+                             FontFamily="{StaticResource Mono}" CharacterCasing="Upper">
+                        <TextBox.InputBindings>
+                            <KeyBinding Key="Return" Command="{Binding ScannerCommand}" />
+                        </TextBox.InputBindings>
+                    </TextBox>
+                    <Button Grid.Column="1" Content="Contrôler" Style="{StaticResource BoutonPrincipal}" Height="56" Margin="10,0,0,0"
+                            Command="{Binding ScannerCommand}" Click="OnRefocus" />
+                </Grid>
+
+                <!-- Le résultat : vert = OK, ambre = attention, rouge = refusé -->
+                <Border CornerRadius="14" BorderThickness="2" Padding="22" Margin="0,22,0,0"
+                        Visibility="{Binding ResultatVisible, Converter={StaticResource BoolVersVisible}}">
+                    <Border.Style>
+                        <Style TargetType="Border">
+                            <Setter Property="BorderBrush" Value="{StaticResource Vert}" />
+                            <Setter Property="Background" Value="#E7F6EC" />
+                            <Style.Triggers>
+                                <DataTrigger Binding="{Binding Niveau}" Value="Alerte">
+                                    <Setter Property="BorderBrush" Value="{StaticResource Ambre}" />
+                                    <Setter Property="Background" Value="{StaticResource AmbreFonce}" />
+                                </DataTrigger>
+                                <DataTrigger Binding="{Binding Niveau}" Value="Erreur">
+                                    <Setter Property="BorderBrush" Value="{StaticResource Rouge}" />
+                                    <Setter Property="Background" Value="#FEF2F2" />
+                                </DataTrigger>
+                            </Style.Triggers>
+                        </Style>
+                    </Border.Style>
+                    <StackPanel>
+                        <TextBlock Text="{Binding TitreResultat}" FontSize="26" FontWeight="ExtraBold" TextWrapping="Wrap">
+                            <TextBlock.Style>
+                                <Style TargetType="TextBlock">
+                                    <Setter Property="Foreground" Value="{StaticResource Vert}" />
+                                    <Style.Triggers>
+                                        <DataTrigger Binding="{Binding Niveau}" Value="Alerte"><Setter Property="Foreground" Value="{StaticResource Ambre}" /></DataTrigger>
+                                        <DataTrigger Binding="{Binding Niveau}" Value="Erreur"><Setter Property="Foreground" Value="{StaticResource Rouge}" /></DataTrigger>
+                                    </Style.Triggers>
+                                </Style>
+                            </TextBlock.Style>
+                        </TextBlock>
+                        <TextBlock Text="{Binding DetailsResultat}" FontSize="16" Foreground="{StaticResource Texte}" TextWrapping="Wrap" LineHeight="24" Margin="0,10,0,0" />
+                        <TextBlock Text="{Binding DetailsBagages}" FontSize="13" FontFamily="{StaticResource Mono}" Foreground="{StaticResource Texte2}" TextWrapping="Wrap" Margin="0,10,0,0" />
+                        <Button Content="Faire monter le passager" Style="{StaticResource BoutonPrincipal}" HorizontalAlignment="Left" Margin="0,18,0,0"
+                                Command="{Binding EmbarquerCommand}" Click="OnRefocus"
+                                Visibility="{Binding PeutEmbarquer, Converter={StaticResource BoolVersVisible}}" />
+                    </StackPanel>
+                </Border>
+
+                <!-- Le téléphone comme scanner : le contrôleur scanne ce QR code avec son téléphone (même Wi-Fi) -->
+                <Border BorderBrush="{StaticResource Bordure}" BorderThickness="0,1,0,0" Margin="0,26,0,0" Padding="0,18,0,0">
+                    <StackPanel>
+                        <TextBlock Text="TÉLÉPHONE SCANNER" Style="{StaticResource Etiquette}" />
+                        <Button Content="Utiliser un téléphone comme scanner" Style="{StaticResource BoutonContour}" Height="44" HorizontalAlignment="Left"
+                                Command="{Binding ActiverTelephoneCommand}" Visibility="{Binding TelephoneInactif, Converter={StaticResource BoolVersVisible}}" />
+                        <Grid Visibility="{Binding TelephoneActif, Converter={StaticResource BoolVersVisible}}">
+                            <Grid.ColumnDefinitions>
+                                <ColumnDefinition Width="Auto" />
+                                <ColumnDefinition Width="*" />
+                            </Grid.ColumnDefinitions>
+                            <Border Background="White" CornerRadius="10" Padding="8" VerticalAlignment="Top">
+                                <Image Source="{Binding QrTelephone}" Width="170" Height="170" RenderOptions.BitmapScalingMode="NearestNeighbor" />
+                            </Border>
+                            <StackPanel Grid.Column="1" Margin="18,0,0,0" VerticalAlignment="Center">
+                                <TextBlock Text="{Binding EtatTelephone}" FontSize="18" FontWeight="Bold">
+                                    <TextBlock.Style>
+                                        <Style TargetType="TextBlock">
+                                            <Setter Property="Foreground" Value="{StaticResource Ambre}" />
+                                            <Style.Triggers>
+                                                <DataTrigger Binding="{Binding EtatTelephone}" Value="Téléphone connecté"><Setter Property="Foreground" Value="{StaticResource Vert}" /></DataTrigger>
+                                            </Style.Triggers>
+                                        </Style>
+                                    </TextBlock.Style>
+                                </TextBlock>
+                                <TextBlock Text="Scannez ce code avec l'appareil photo du téléphone (même Wi-Fi que ce PC)." TextWrapping="Wrap" Foreground="{StaticResource Texte2}" Margin="0,6,0,6" />
+                                <TextBox Text="{Binding AdresseTelephone, Mode=OneWay}" IsReadOnly="True" FontFamily="{StaticResource Mono}" FontSize="12" Height="34" />
+                                <Button Content="Arrêter" Style="{StaticResource BoutonContour}" HorizontalAlignment="Left" Margin="0,10,0,0"
+                                        Command="{Binding DesactiverTelephoneCommand}" />
+                            </StackPanel>
+                        </Grid>
+                    </StackPanel>
+                </Border>
+            </StackPanel>
+            </ScrollViewer>
+        </Border>
+
+        <!-- ============ 3. LES PASSAGERS EN DIRECT ============ -->
+        <Border Grid.Column="2" Style="{StaticResource Carte}" Padding="18">
+            <DockPanel>
+                <StackPanel DockPanel.Dock="Top" Margin="0,0,0,12">
+                    <TextBlock Text="3 · PASSAGERS DU VOYAGE" Style="{StaticResource Etiquette}" />
+                    <TextBlock Text="{Binding Compteur}" FontFamily="{StaticResource Mono}" FontSize="24" FontWeight="Bold" Foreground="{StaticResource Texte}" />
+                    <ProgressBar Value="{Binding Pourcentage, Mode=OneWay}" Maximum="100" Height="6" Margin="0,8,0,0"
+                                 Background="{StaticResource Bordure}" Foreground="{StaticResource Vert}" BorderThickness="0" />
+                </StackPanel>
+                <TextBlock DockPanel.Dock="Top" Text="Aucun billet vendu pour ce voyage." Foreground="{StaticResource Discret}"
+                           Visibility="{Binding AucunPassager, Converter={StaticResource BoolVersVisible}}" />
+                <ScrollViewer VerticalScrollBarVisibility="Auto">
+                    <ItemsControl ItemsSource="{Binding Passagers}">
+                        <ItemsControl.ItemTemplate>
+                            <DataTemplate>
+                                <Border BorderBrush="{StaticResource Bordure}" BorderThickness="0,0,0,1" Padding="4,8">
+                                    <Grid>
+                                        <Grid.ColumnDefinitions>
+                                            <ColumnDefinition Width="40" />
+                                            <ColumnDefinition Width="*" />
+                                            <ColumnDefinition Width="Auto" />
+                                        </Grid.ColumnDefinitions>
+                                        <TextBlock Text="{Binding Siege}" FontFamily="{StaticResource Mono}" FontWeight="Bold" Foreground="{StaticResource Ambre}" VerticalAlignment="Center" />
+                                        <StackPanel Grid.Column="1">
+                                            <TextBlock Text="{Binding Nom}" Foreground="{StaticResource Texte}" FontWeight="SemiBold" />
+                                            <TextBlock Text="{Binding Bagages}" FontSize="11" Foreground="{StaticResource Discret}" />
+                                        </StackPanel>
+                                        <TextBlock Grid.Column="2" Text="{Binding Etat}" FontSize="10" FontWeight="Bold" VerticalAlignment="Center">
+                                            <TextBlock.Style>
+                                                <Style TargetType="TextBlock">
+                                                    <Setter Property="Foreground" Value="{StaticResource Discret}" />
+                                                    <Style.Triggers>
+                                                        <DataTrigger Binding="{Binding ABord}" Value="True"><Setter Property="Foreground" Value="{StaticResource Vert}" /></DataTrigger>
+                                                    </Style.Triggers>
+                                                </Style>
+                                            </TextBlock.Style>
+                                        </TextBlock>
+                                    </Grid>
+                                </Border>
+                            </DataTemplate>
+                        </ItemsControl.ItemTemplate>
+                    </ItemsControl>
+                </ScrollViewer>
+            </DockPanel>
+        </Border>
+    </Grid>
+</UserControl>

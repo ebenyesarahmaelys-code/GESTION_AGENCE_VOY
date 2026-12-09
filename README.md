@@ -1,55 +1,63 @@
 # TransGest
 
-Logiciel de gestion des réservations pour une compagnie de transport interurbain (C#, WPF, MySQL avec WAMP, .NET 10). Les machines du réseau partagent la même base..
+Logiciel de gestion des réservations d'une compagnie de transport interurbain : vente au guichet avec plan du car interactif, billets PDF avec QR code, contrôle à l'embarquement, pilotage des voyages par le chef d'agence, administration, espace client.
+C#, WPF, MySQL (WAMP), .NET 10. Toutes les machines du réseau partagent la même base.
+
+Groupe 3 : EBENYE Sarah, FODOUOP Tracy, KACKTOM Louis, OMPIBA.
 
 ## Lancer le projet
 
-1. Lancer WAMP et préparer la base une fois : voir `docs/INSTALLATION_RESEAU.md`.
-2. Ouvrir `TransGest.sln` dans Visual Studio.
-3. Clic droit sur `TransGest.App` puis « Définir comme projet de démarrage ».
-4. F5.
-5. Serveur : **localhost** (ou l'IP de la machine WAMP). Se connecter avec **admin / admin123** (compte créé au premier lancement).
+1. Lancer WAMP (icône verte). Une seule fois : phpMyAdmin > SQL > contenu de `docs/installation-mysql.sql` > Exécuter.
+2. Ouvrir `TransGest.sln` dans Visual Studio. `TransGest.App` est le projet de démarrage. F5.
+3. Serveur : **localhost** sur la machine qui a WAMP, sinon son adresse IP.
+4. Comptes de démonstration (mot de passe `demo`) : `admin`, `chef.yde`, `caissier.yde`, `controle.yde`, `caissier.dla`.
+5. Plusieurs fenêtres d'un coup : `powershell -ExecutionPolicy Bypass -File .\Demo.ps1`
 
-Les tables sont créées toutes seules au premier lancement.
+Plusieurs PC : voir `docs/INSTALLATION_RESEAU.md`.
 
 ## Organisation
 
 | Projet | Contenu |
 |---|---|
-| `TransGest.Core` | Les classes métier et les interfaces (programmation orientée objet) |
-| `TransGest.Data` | L'accès à la base MySQL : un dépôt par entité, et le journal d'activité partagé |
-| `TransGest.App` | Les écrans WPF |
-| `docs` | La modélisation UML, le cahier des charges et l'installation de la base (WAMP, réseau) |
+| `TransGest.App` | L'application WPF : un espace par rôle (guichet, chef d'agence, contrôleur, administrateur, client) |
+| `TransGest.Metier` | Les modèles (entités), la programmation orientée objet et les règles métier (tarifs, bagages, pénalités, fidélité) |
+| `TransGest.Donnees` | L'accès à la base MySQL utilisé par l'application : vente, réservations, planning, embarquement, rapports, statistiques |
+| `TransGest.Core` et `TransGest.Data` | La première couche du projet : un dépôt par entité qui implémente `IRepository<T>` (agences, lignes, cars, chauffeurs, départs, clients, employés) |
+| `docs` | Cahier des charges, modélisation UML, installation de la base et du réseau |
 
-## Où voir la programmation orientée objet
+## Fonctionnalités
 
-| Notion | Où |
+| Rôle | Ce qu'il peut faire |
 |---|---|
-| Classe abstraite | `EntiteBase`, `Personne`, `Employe`, `Vehicule`, `Paiement` |
-| Héritage | `Personne` → `Client`, `Chauffeur`, `Employe` → `Caissier`, `ChefAgence`, `Controleur`, `Administrateur` ; `Vehicule` → `BusStandard`, `BusVip` ; `Paiement` → `PaiementEspeces`, `PaiementOrangeMoney`, `PaiementMtnMomo` |
-| Polymorphisme | `Employe.PeutFaire()` et `EcranAccueil` (menu selon le rôle), `Paiement.Frais()` et `Valider()`, `Vehicule.SiegesParRangee` |
-| Encapsulation | propriétés qui vérifient leurs valeurs : `Personne.Nom`, `Agence.Code`, `Vehicule.Capacite`, `Ligne.PrixStandard` |
-| Interface | `IRepository<T>` : le CRUD commun à tous les dépôts |
+| Caissier | Vendre des billets (plan du car, plusieurs passagers, bagages), payer en espèces, Orange Money ou MTN MoMo (code secret), scanner la CNI, annuler, reporter, confirmer les réservations en ligne, historique des ventes |
+| Chef d'agence | Programmer les départs, gérer les bus et chauffeurs de son agence, suivre les voyages, envoyer le rapport du jour à l'administrateur |
+| Contrôleur | Contrôler les billets à l'embarquement (QR code, le téléphone peut servir de scanner) |
+| Administrateur | Postes, lignes et tarifs, bus et chauffeurs, clients, comptes et rôles, promotions, règles de vente, rapports des agences, journal, statistiques |
+| Client | Créer un compte, réserver et payer en ligne, voir ses voyages, points fidélité |
+
+Promotions et fidélité : la meilleure promotion en cours s'applique toute seule. Les clients fidèles ont une réduction automatique (Argent à 40 points : -5 %, Or à 100 points : -10 %).
 
 ## Machines interconnectées
 
-Toutes les machines utilisent la même base MySQL. Chaque action importante est notée dans la table `Activites` avec `_db.Journaliser(...)`. L'écran **Activité en direct** de l'administrateur relit cette table toutes les 3 secondes : il voit ce que fait la caisse sur une autre machine.
+Chaque écriture dans la base augmente un numéro de version (table `VersionDonnees`). Sur chaque machine, `Services/Surveillance.cs` relit ce numéro chaque seconde ; s'il a changé, les écrans se rechargent. Une vente au guichet d'un PC apparaît donc tout de suite chez le chef d'agence et l'administrateur sur un autre PC.
 
-L'exemple complet de CRUD à copier : `DepotAgences.cs` (données) et `AgencesView.xaml` (écran).
+## Programmation orientée objet
+
+| Notion | Où |
+|---|---|
+| Classe abstraite | `EntiteBase`, `Personne`, `TypeDeCar`, `ModePaiement`, `ProfilRole` (`TransGest.Metier/Models/Poo.cs`) ; `EntiteBase`, `Personne`, `Vehicule`, `Paiement` (`TransGest.Core/Modeles`) |
+| Héritage | `Client`, `Chauffeur`, `Utilisateur` → `Personne` ; `CarStandard`, `CarVip` → `TypeDeCar` ; `PaiementEspeces`, `PaiementMobile` → `PaiementOrangeMoney`, `PaiementMtnMomo` ; les profils de rôle → `ProfilRole` |
+| Polymorphisme | `TypeDeCar.SiegesParRangee` (plan du car 2+2 ou 2+1), `ModePaiement.Libelle` et `Reference`, les sections de l'écran de gestion (`SectionCrud` → `SectionPostes`, `SectionLignes`, `SectionCars`, `SectionChauffeurs`, `SectionClients`) |
+| Encapsulation | propriétés calculées en lecture seule (`Depart.TauxRemplissage`, `Complet`…), accès à la base uniquement par les dépôts |
+| Interface | `IRepository<T>` : implémentée par `DepotAdmin` et par les dépôts de `TransGest.Data/Depots` |
+
+## Répartition
+
+| Membre | Partie |
+|---|---|
+| EBENYE Sarah | Base du projet, interface, guichet et plan du car, annulation et report, scan de la CNI, paiements, version complète de l'application, fusion |
+| FODOUOP Tracy | Cahier des charges, dépôts des lignes, des employés et des clients |
+| KACKTOM Louis | Dépôts des cars, des chauffeurs et des départs (contrôle des conflits) |
+| OMPIBA | Clients, paiements, billets, historique des ventes |
 
 Pour travailler en équipe : lire `GUIDE_EQUIPE.md`.
-
-## Partie de Sarah : interface, guichet, annulation/report, scan de la CNI
-
-| Fonctionnalité | Fichiers |
-|---|---|
-| Thème « Pro clair » | `TransGest.App/Styles/Theme.xaml`, `App.xaml` |
-| Connexion, menu latéral, accueil selon le rôle | `Views/LoginWindow`, `Views/MainWindow`, `Views/AccueilView` |
-| Plan du bus interactif (2+2 ou 2+1 selon le car : polymorphisme) | `Controls/PlanBus` |
-| Guichet : départ, siège, passager, paiement | `Views/GuichetView`, `Data/Depots/DepotReservations.cs` |
-| Pas de double vente : transaction + verrou du départ (`SELECT … FOR UPDATE`) | `DepotReservations.Reserver` |
-| Paiement polymorphe : `Paiement.Valider()` et `Frais()` | `DepotReservations.Payer`, `GuichetView.CreerPaiement` |
-| Annuler, reporter (choix du nouveau siège sur le plan) | `DepotReservations.Annuler / Reporter`, `Views/ReportWindow` |
-| Scan de la CNI : webcam ou photo, OCR de Windows, la saisie manuelle reste possible | `Views/ScanCniWindow`, `Services/ScanCni.cs`, `TransGest.Core/Services/LecteurCni.cs` |
-| Données de démonstration (comptes `caissier`, `chef`, `controleur`, mot de passe `demo`) | `TransGest.Data/Demonstration.cs` |
-

@@ -1,0 +1,185 @@
+<!doctype html>
+<html lang="fr">
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width, initial-scale=1, viewport-fit=cover">
+<meta name="theme-color" content="#0A0E13">
+<title>TransGest · Embarquement</title>
+<style>
+  * { box-sizing: border-box; }
+  body { margin: 0; font-family: system-ui, -apple-system, "Segoe UI", Roboto, sans-serif; background: #0A0E13; color: #E8EEF4; }
+  .page { max-width: 520px; margin: 0 auto; padding: 18px 16px 40px; display: flex; flex-direction: column; gap: 16px; min-height: 100vh; }
+  .marque { display: flex; align-items: center; gap: 10px; font-weight: 800; font-size: 18px; }
+  .logo { width: 34px; height: 34px; border-radius: 9px; background: #FFB020; color: #0A0E13; display: flex; align-items: center; justify-content: center; font-size: 13px; font-weight: 800; }
+  .etiquette { font-family: ui-monospace, Consolas, monospace; font-size: 11px; font-weight: 700; letter-spacing: .12em; color: #8FA1B3; }
+  .carte { background: #111821; border: 1px solid #233140; border-radius: 16px; padding: 16px; }
+  .voyage { font-size: 19px; font-weight: 700; margin-top: 4px; }
+  .compteur { font-family: ui-monospace, Consolas, monospace; font-size: 15px; color: #C3CFDB; margin-top: 4px; }
+  .scanner { display: flex; align-items: center; justify-content: center; gap: 12px; width: 100%; height: 120px; border: 0; border-radius: 18px;
+             background: #FFB020; color: #0A0E13; font: inherit; font-size: 22px; font-weight: 800; cursor: pointer; }
+  .scanner:active { transform: scale(.98); }
+  .saisie { display: flex; gap: 8px; }
+  .saisie input { flex: 1; min-width: 0; height: 50px; border: 1px solid #233140; border-radius: 12px; background: #0A0E13; color: #E8EEF4;
+                  padding: 0 14px; font: inherit; font-family: ui-monospace, Consolas, monospace; font-size: 16px; text-transform: uppercase; }
+  .saisie button, .monter { height: 50px; padding: 0 18px; border-radius: 12px; border: 1px solid #2C3C4D; background: transparent; color: #E8EEF4; font: inherit; font-weight: 700; }
+  .resultat { border-radius: 16px; border: 2px solid #36D399; background: #0F2A22; padding: 18px; display: none; }
+  .resultat.Alerte { border-color: #FFB020; background: #2A1F08; }
+  .resultat.Erreur { border-color: #FF6B6B; background: #2E1416; }
+  .resultat h2 { margin: 0; font-size: 24px; color: #36D399; }
+  .resultat.Alerte h2 { color: #FFB020; }
+  .resultat.Erreur h2 { color: #FF6B6B; }
+  .resultat p { margin: 10px 0 0; font-size: 16px; line-height: 1.5; white-space: pre-line; }
+  .resultat .bagages { font-family: ui-monospace, Consolas, monospace; font-size: 13px; color: #C3CFDB; }
+  .monter { width: 100%; height: 60px; margin-top: 16px; border: 0; background: #36D399; color: #0A0E13; font-size: 19px; font-weight: 800; display: none; }
+  .info { font-size: 14px; color: #8FA1B3; text-align: center; min-height: 20px; }
+  .cache { position: absolute; width: 1px; height: 1px; opacity: 0; overflow: hidden; pointer-events: none; }
+  .bloque { text-align: center; padding: 40px 10px; color: #C3CFDB; line-height: 1.6; }
+</style>
+</head>
+<body>
+<div class="page" id="page">
+  <div class="marque"><div class="logo">TG</div>TransGest · Embarquement</div>
+
+  <div class="carte">
+    <div class="etiquette">VOYAGE EN COURS</div>
+    <div class="voyage" id="voyage">Connexion…</div>
+    <div class="compteur" id="compteur"></div>
+  </div>
+
+  <!-- Le bouton ouvre l'appareil photo du téléphone ; la photo est décodée ici, dans la page -->
+  <button class="scanner" id="scanner" type="button">
+    <svg width="34" height="34" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2.2" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true">
+      <path d="M3 7V5a2 2 0 0 1 2-2h2M17 3h2a2 2 0 0 1 2 2v2M21 17v2a2 2 0 0 1-2 2h-2M7 21H5a2 2 0 0 1-2-2v-2"/><path d="M7 12h10"/>
+    </svg>
+    Scanner
+  </button>
+  <input type="file" id="photo" accept="image/*" capture="environment" class="cache" aria-hidden="true" tabindex="-1">
+
+  <div class="info" id="info"></div>
+
+  <div class="resultat" id="resultat" aria-live="polite">
+    <h2 id="titre"></h2>
+    <p id="details"></p>
+    <p class="bagages" id="bagages"></p>
+    <button class="monter" id="monter" type="button">Faire monter le passager</button>
+  </div>
+
+  <div>
+    <div class="etiquette" style="margin-bottom: 8px">OU TAPER LE CODE</div>
+    <form class="saisie" id="formulaire">
+      <input id="code" placeholder="TG-3011-YD-0001" autocomplete="off" aria-label="Numéro du billet ou code bagage">
+      <button type="submit">Contrôler</button>
+    </form>
+  </div>
+</div>
+
+<script src="/jsQR.js"></script>
+<script>
+  const jeton = new URLSearchParams(location.search).get("t") || "";
+  const $ = (id) => document.getElementById(id);
+  let billetId = 0;
+
+  async function appel(url, corps) {
+    const r = await fetch(url + "?t=" + encodeURIComponent(jeton), corps === undefined ? {} : {
+      method: "POST", headers: { "Content-Type": "application/json" }, body: JSON.stringify(corps)
+    });
+    if (r.status === 401) { bloquer(); throw new Error("jeton"); }
+    return r.json();
+  }
+
+  function bloquer() {
+    $("page").innerHTML = '<div class="bloque"><b>Accès refusé.</b><br>Scannez le QR code affiché sur l\'écran Embarquement du PC.</div>';
+  }
+
+  // Le voyage et le compteur suivent le PC en temps réel
+  async function etat() {
+    try {
+      const e = await appel("/api/etat");
+      $("voyage").textContent = e.voyage;
+      $("compteur").textContent = e.compteur;
+    } catch (_) { $("voyage").textContent = "PC injoignable (même Wi-Fi ?)"; }
+  }
+
+  function afficher(r) {
+    const bloc = $("resultat");
+    bloc.className = "resultat " + r.niveau;
+    bloc.style.display = "block";
+    $("titre").textContent = r.titre;
+    $("details").textContent = r.details;
+    $("bagages").textContent = r.bagages || "";
+    billetId = r.peutEmbarquer ? r.billetId : 0;
+    $("monter").style.display = r.peutEmbarquer ? "block" : "none";
+    if (navigator.vibrate) navigator.vibrate(r.niveau === "Ok" ? 80 : [80, 60, 80]);
+    etat();
+  }
+
+  async function controler(code) {
+    code = (code || "").trim().toUpperCase();
+    if (!code) return;
+    $("info").textContent = "Contrôle de " + code + "…";
+    try { afficher(await appel("/api/scan", { code })); $("info").textContent = ""; }
+    catch (_) { $("info").textContent = "Le PC ne répond pas."; }
+  }
+
+  // Le bouton ouvre l'appareil photo (l'input fichier reste caché mais présent : iPhone et Android l'acceptent)
+  $("scanner").addEventListener("click", () => $("photo").click());
+
+  // Cherche un QR code dans une image : d'abord le lecteur intégré au téléphone (BarcodeDetector, Android/Chrome),
+  // sinon jsQR, en essayant plusieurs tailles (un QR petit dans une grande photo se lit mieux en grand).
+  async function lireQr(img) {
+    if ("BarcodeDetector" in window) {
+      try {
+        const codes = await new BarcodeDetector({ formats: ["qr_code"] }).detect(img);
+        if (codes.length && codes[0].rawValue) return codes[0].rawValue;
+      } catch (_) { /* pas disponible : on passe à jsQR */ }
+    }
+    for (const max of [1000, 1600, 2400]) {
+      const echelle = Math.min(1, max / Math.max(img.width, img.height));
+      const toile = document.createElement("canvas");
+      toile.width = Math.round(img.width * echelle);
+      toile.height = Math.round(img.height * echelle);
+      const ctx = toile.getContext("2d");
+      ctx.drawImage(img, 0, 0, toile.width, toile.height);
+      const pixels = ctx.getImageData(0, 0, toile.width, toile.height);
+      const qr = jsQR(pixels.data, pixels.width, pixels.height, { inversionAttempts: "attemptBoth" });
+      if (qr && qr.data) return qr.data;
+      if (echelle === 1) break;
+    }
+    return null;
+  }
+
+  $("photo").addEventListener("change", (ev) => {
+    const fichier = ev.target.files && ev.target.files[0];
+    if (!fichier) { $("info").textContent = "Aucune photo reçue."; return; }
+    $("info").textContent = "Lecture du QR code…";
+    const img = new Image();
+    img.onerror = () => { $("info").textContent = "Photo illisible : réessayez."; ev.target.value = ""; };
+    img.onload = async () => {
+      let texte = null;
+      try { texte = await lireQr(img); } catch (e) { $("info").textContent = "Erreur de lecture : " + e.message; }
+      URL.revokeObjectURL(img.src);
+      ev.target.value = "";
+      if (texte) controler(texte);
+      else if (!$("info").textContent.startsWith("Erreur"))
+        $("info").textContent = "QR code non lu : cadrez le QR code en grand, bien éclairé, puis reprenez la photo.";
+    };
+    img.src = URL.createObjectURL(fichier);
+  });
+
+  $("formulaire").addEventListener("submit", (ev) => {
+    ev.preventDefault();
+    controler($("code").value);
+    $("code").value = "";
+  });
+
+  $("monter").addEventListener("click", async () => {
+    if (!billetId) return;
+    $("monter").disabled = true;
+    try { afficher(await appel("/api/embarquer", { billetId })); }
+    finally { $("monter").disabled = false; }
+  });
+
+  if (!jeton) bloquer(); else { etat(); setInterval(etat, 3000); }
+</script>
+</body>
+</html>

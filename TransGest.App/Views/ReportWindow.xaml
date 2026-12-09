@@ -1,44 +1,54 @@
 <Window x:Class="TransGest.App.Views.ReportWindow"
         xmlns="http://schemas.microsoft.com/winfx/2006/xaml/presentation"
         xmlns:x="http://schemas.microsoft.com/winfx/2006/xaml"
-        xmlns:ctl="clr-namespace:TransGest.App.Controls"
-        Title="TransGest — Reporter une réservation" Width="900" Height="640"
-        WindowStartupLocation="CenterOwner" Background="{StaticResource Fond}">
-    <!-- >>> FONCTIONNALITE : REPORT (Sarah, feature/annulation-report)
-         On choisit un autre départ de la même ligne, puis un siège libre sur son plan. -->
-    <Grid Margin="18">
-        <Grid.ColumnDefinitions>
-            <ColumnDefinition Width="300" />
-            <ColumnDefinition Width="*" />
-        </Grid.ColumnDefinitions>
-        <Border Style="{StaticResource Carte}" Margin="0,0,16,0">
+        Title="Reporter un billet" Width="760" Height="640" WindowStartupLocation="CenterOwner"
+        Background="{StaticResource Fond}" FontFamily="Segoe UI" ResizeMode="NoResize">
+
+    <!-- Report : même ligne, même classe ; on choisit le nouveau voyage puis un siège libre -->
+    <DockPanel Margin="24">
+        <StackPanel DockPanel.Dock="Top" Margin="0,0,0,14">
+            <TextBlock Text="REPORTER UN BILLET" Style="{StaticResource Etiquette}" Foreground="{StaticResource Ambre}" />
+            <TextBlock x:Name="Titre" FontSize="20" FontWeight="Bold" Foreground="{StaticResource Texte}" TextWrapping="Wrap" />
+            <TextBlock x:Name="SousTitre" Foreground="{StaticResource Texte2}" />
+        </StackPanel>
+
+        <StackPanel DockPanel.Dock="Bottom">
+            <TextBlock x:Name="Penalite" Foreground="{StaticResource Texte}" FontWeight="SemiBold" Margin="0,10,0,8" />
+            <TextBlock Text="PAIEMENT DE LA PÉNALITÉ" Style="{StaticResource Etiquette}" />
+            <UniformGrid Columns="3" Margin="0,0,0,12">
+                <RadioButton x:Name="Especes" Style="{StaticResource Pastille}" GroupName="MoyenReport" Content="Espèces" IsChecked="True" />
+                <RadioButton x:Name="OrangeMoney" Style="{StaticResource Pastille}" GroupName="MoyenReport" Content="Orange Money" />
+                <RadioButton x:Name="MtnMomo" Style="{StaticResource Pastille}" GroupName="MoyenReport" Content="MTN MoMo" />
+            </UniformGrid>
+            <TextBlock x:Name="Erreur" Foreground="{StaticResource Rouge}" TextWrapping="Wrap" Margin="0,0,0,8" />
+            <Grid>
+                <Grid.ColumnDefinitions>
+                    <ColumnDefinition Width="Auto" />
+                    <ColumnDefinition Width="*" />
+                </Grid.ColumnDefinitions>
+                <Button Content="Fermer" Style="{StaticResource BoutonContour}" Height="48" Margin="0,0,10,0" Click="OnFermer" />
+                <Button Grid.Column="1" Content="Reporter et imprimer le nouveau billet" Style="{StaticResource BoutonPrincipal}" Click="OnReporter" />
+            </Grid>
+        </StackPanel>
+
+        <Grid>
+            <Grid.ColumnDefinitions>
+                <ColumnDefinition Width="*" />
+                <ColumnDefinition Width="16" />
+                <ColumnDefinition Width="*" />
+            </Grid.ColumnDefinitions>
             <DockPanel>
-                <TextBlock DockPanel.Dock="Top" x:Name="TxtTitre" Style="{StaticResource Etiquette}" Foreground="{StaticResource Ambre}" TextWrapping="Wrap" />
-                <TextBlock DockPanel.Dock="Top" Text="NOUVEAU DÉPART (même ligne)" Style="{StaticResource Etiquette}" />
-                <ListBox x:Name="ListeDeparts" BorderThickness="0" Background="Transparent" SelectionChanged="OnDepart">
-                    <ListBox.ItemTemplate>
-                        <DataTemplate>
-                            <StackPanel Margin="4,6">
-                                <TextBlock Text="{Binding DateHeure, StringFormat=ddd dd/MM HH:mm, ConverterCulture=fr-FR}" FontWeight="SemiBold" Foreground="{StaticResource Texte}" />
-                                <TextBlock Text="{Binding Details}" FontSize="12" Foreground="{StaticResource Discret}" TextWrapping="Wrap" />
-                            </StackPanel>
-                        </DataTemplate>
-                    </ListBox.ItemTemplate>
-                </ListBox>
+                <TextBlock DockPanel.Dock="Top" Text="1 · NOUVEAU VOYAGE" Style="{StaticResource Etiquette}" />
+                <TextBlock x:Name="AucunVoyage" DockPanel.Dock="Top" Text="Aucun autre voyage de cette ligne et de cette classe n'a de place libre. Le chef d'agence doit en programmer un."
+                           Foreground="{StaticResource Discret}" TextWrapping="Wrap" Visibility="Collapsed" />
+                <ListBox x:Name="Voyages" Style="{StaticResource ListePuces}" SelectionChanged="OnVoyageChoisi" />
             </DockPanel>
-        </Border>
-        <Border Grid.Column="1" Style="{StaticResource Carte}">
-            <DockPanel>
-                <StackPanel DockPanel.Dock="Bottom" Margin="0,12,0,0">
-                    <TextBlock x:Name="TxtMessage" TextWrapping="Wrap" FontWeight="SemiBold" Foreground="{StaticResource Rouge}" Margin="0,0,0,10" />
-                    <UniformGrid Columns="2">
-                        <Button Content="Annuler" Style="{StaticResource BoutonContour}" Height="44" Margin="0,0,6,0" Click="OnAnnuler" />
-                        <Button Content="Reporter sur ce siège" Style="{StaticResource BoutonPrincipal}" Height="44" Margin="6,0,0,0" Click="OnReporter" />
-                    </UniformGrid>
-                </StackPanel>
-                <TextBlock DockPanel.Dock="Top" x:Name="TxtSiege" Text="CHOISISSEZ UN SIÈGE LIBRE" Style="{StaticResource Etiquette}" />
-                <ctl:PlanBus x:Name="Plan" />
+            <DockPanel Grid.Column="2">
+                <TextBlock DockPanel.Dock="Top" Text="2 · SIÈGE LIBRE" Style="{StaticResource Etiquette}" />
+                <ScrollViewer VerticalScrollBarVisibility="Auto">
+                    <ListBox x:Name="Sieges" Style="{StaticResource ListePuces}" />
+                </ScrollViewer>
             </DockPanel>
-        </Border>
-    </Grid>
+        </Grid>
+    </DockPanel>
 </Window>

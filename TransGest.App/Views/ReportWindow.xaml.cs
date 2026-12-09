@@ -1,47 +1,68 @@
 using System.Windows;
 using System.Windows.Controls;
-using TransGest.Data.Depots;
+using TransGest.App.Services;
+using TransGest.Core.Models;
+using TransGest.Core.Services;
+using TransGest.Data;
 
 namespace TransGest.App.Views;
 
-/// <summary>Fenêtre de report : autre départ de la même ligne + choix du siège sur le plan du bus.</summary>
+/// <summary>
+/// Fenêtre de report d'un billet : choisir un autre voyage de la même ligne et de la même classe, puis un siège libre.
+/// La pénalité (10 % par défaut, réglée par l'admin) est encaissée et le nouveau billet est imprimé.
+/// </summary>
 public partial class ReportWindow : Window
 {
-    private readonly ReservationGuichet _reservation;
-    private DepartGuichet? _depart;
-    private int? _siege;
+    private readonly LigneVente _vente;
+    private readonly List<Depart> _voyages;
 
-    public ReportWindow(ReservationGuichet reservation, DepartGuichet departActuel)
+    /// <summary>Le message à afficher dans l'historique après un report réussi.</summary>
+    public string Resultat { get; private set; } = "";
+
+    /// <summary>Un voyage proposé (affiché dans les puces).</summary>
+    private record Choix(Depart Depart)
+    {
+        public override string ToString() =>
+            $"{Depart.DateHeure:ddd dd/MM · HH:mm} · {Depart.Capacite - Depart.PlacesOccupees} places";
+    }
+
+    public ReportWindow(LigneVente vente)
     {
         InitializeComponent();
-        _reservation = reservation;
-        TxtTitre.Text = $"{reservation.Client} · siège {reservation.Siege:00} · {departActuel.Libelle}";
-        ListeDeparts.ItemsSource = Session.Reservations.DepartsPourReport(departActuel.LigneId, departActuel.Id);
-        Plan.SiegeClique += numero => { _siege = numero; Redessiner(); };
-        if (ListeDeparts.Items.Count == 0) TxtMessage.Text = "Aucun autre départ en vente sur cette ligne dans les 15 prochains jours.";
+        _vente = vente;
+        Titre.Text = $"{vente.Numero} · {vente.Passager}";
+        SousTitre.Text = $"{vente.Trajet} · {vente.DateDepart:dd/MM HH:mm} · siège {vente.Siege:00} · {(vente.Classe == Classe.Vip ? "VIP" : "Standard")}";
+        var regles = Session.Parametres.Lire();
+        Penalite.Text = $"Pénalité de report : {Tarifs.Fcfa(Tarifs.PenaliteReport(vente.Prix, regles))} ({regles.PenaliteReportPourcent} % du prix du billet)";
+
+        _voyages = Session.Reservations.VoyagesPourReport(vente.BilletId, DateTime.Now);
+        Voyages.ItemsSource = _voyages.Select(d => new Choix(d)).ToList();
+        AucunVoyage.Visibility = _voyages.Count == 0 ? Visibility.Visible : Visibility.Collapsed;
     }
 
-    private void OnDepart(object sender, SelectionChangedEventArgs e)
+    private void OnVoyageChoisi(object sender, SelectionChangedEventArgs e)
     {
-        _depart = ListeDeparts.SelectedItem as DepartGuichet;
-        _siege = null;
-        Redessiner();
-    }
-
-    private void Redessiner()
-    {
-        if (_depart == null) { Plan.Vider(); return; }
-        Plan.Afficher(_depart.Vehicule, Session.Reservations.SiegesOccupes(_depart.Id), _siege);
-        TxtSiege.Text = _siege is int s ? $"SIÈGE CHOISI : {s:00}" : "CHOISISSEZ UN SIÈGE LIBRE";
+        if (Voyages.SelectedItem is not Choix c) return;
+        Sieges.ItemsSource = Session.Departs.Places(c.Depart.Id).Where(p => p.Statut == StatutPlace.Libre).Select(p => p.Numero).ToList();
+        Sieges.SelectedIndex = 0;
     }
 
     private void OnReporter(object sender, RoutedEventArgs e)
     {
-        if (_depart == null || _siege is not int siege) { TxtMessage.Text = "Choisissez un départ puis un siège."; return; }
-        string? erreur = Session.Reservations.Reporter(_reservation.Id, _depart.Id, siege);
-        if (erreur != null) { TxtMessage.Text = erreur; Redessiner(); return; }
+        if (Voyages.SelectedItem is not Choix c) { Erreur.Text = "Choisissez le nouveau voyage."; return; }
+        if (Sieges.SelectedItem is not int siege) { Erreur.Text = "Choisissez un siège libre."; return; }
+        var moyen = OrangeMoney.IsChecked == true ? MoyenPaiement.OrangeMoney : MtnMomo.IsChecked == true ? MoyenPaiement.MtnMomo : MoyenPaiement.Especes;
+        var u = Session.Utilisateur!;
+
+        var (erreur, nouveau, bagages, penalite) = Session.Reservations.Reporter(_vente.BilletId, c.Depart.Id, siege, u.Id, moyen, DateTime.Now);
+        if (erreur != null) { Erreur.Text = erreur; OnVoyageChoisi(this, null!); return; }
+
+        try { BilletPdf.Ouvrir(BilletPdf.Generer(Session.Departs.ParId(c.Depart.Id)!, new[] { nouveau! }, bagages, u.Nom, moyen)); }
+        catch (Exception ex) { MessageBox.Show("Report enregistré, mais le PDF n'a pas pu être créé : " + ex.Message); }
+
+        Resultat = $"Billet reporté : nouveau billet {nouveau!.Numero}, {c.Depart.DateHeure:dd/MM HH:mm}, siège {siege:00}. Pénalité encaissée : {Tarifs.Fcfa(penalite)}.";
         DialogResult = true;
     }
 
-    private void OnAnnuler(object sender, RoutedEventArgs e) => DialogResult = false;
+    private void OnFermer(object sender, RoutedEventArgs e) => DialogResult = false;
 }

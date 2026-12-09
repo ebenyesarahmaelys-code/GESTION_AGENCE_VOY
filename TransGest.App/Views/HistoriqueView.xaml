@@ -1,0 +1,129 @@
+<UserControl x:Class="TransGest.App.Views.HistoriqueView"
+             xmlns="http://schemas.microsoft.com/winfx/2006/xaml/presentation"
+             xmlns:x="http://schemas.microsoft.com/winfx/2006/xaml">
+
+    <!-- Historique des ventes : retrouver quelqu'un (nom, téléphone, CNI, n° de billet) et réimprimer -->
+    <Border Style="{StaticResource Carte}" Padding="20">
+        <DockPanel>
+            <!-- Recherche + filtres -->
+            <Grid DockPanel.Dock="Top" Margin="0,0,0,14">
+                <Grid.ColumnDefinitions>
+                    <ColumnDefinition Width="*" />
+                    <ColumnDefinition Width="Auto" />
+                    <ColumnDefinition Width="Auto" />
+                </Grid.ColumnDefinitions>
+                <StackPanel>
+                    <TextBlock Text="RECHERCHER (nom, téléphone, CNI ou n° de billet)" Style="{StaticResource Etiquette}" />
+                    <TextBox Text="{Binding Recherche, UpdateSourceTrigger=PropertyChanged}" Height="44" />
+                </StackPanel>
+                <StackPanel Grid.Column="1" Margin="18,0,0,0">
+                    <TextBlock Text="PÉRIODE" Style="{StaticResource Etiquette}" />
+                    <StackPanel Orientation="Horizontal">
+                        <RadioButton Style="{StaticResource Pastille}" GroupName="Periode" Content="Aujourd'hui" IsChecked="{Binding Aujourdhui}" />
+                        <RadioButton Style="{StaticResource Pastille}" GroupName="Periode" Content="7 jours" IsChecked="{Binding SeptJours}" />
+                        <RadioButton Style="{StaticResource Pastille}" GroupName="Periode" Content="30 jours" IsChecked="{Binding TrenteJours}" />
+                    </StackPanel>
+                </StackPanel>
+                <StackPanel Grid.Column="2" Margin="10,0,0,0">
+                    <TextBlock Text="VENDEUR" Style="{StaticResource Etiquette}" />
+                    <StackPanel Orientation="Horizontal">
+                        <RadioButton Style="{StaticResource Pastille}" GroupName="Qui" Content="Mes ventes" IsChecked="{Binding MesVentes}" />
+                        <RadioButton Style="{StaticResource Pastille}" GroupName="Qui" Content="Toute l'agence" IsChecked="{Binding ToutesLesVentes}" />
+                    </StackPanel>
+                </StackPanel>
+            </Grid>
+
+            <!-- Total encaissé (= « ma caisse » sur la période) -->
+            <Border DockPanel.Dock="Top" Background="{StaticResource AmbreFonce}" BorderBrush="{StaticResource Ambre}" BorderThickness="1"
+                    CornerRadius="10" Padding="14,10" Margin="0,0,0,12">
+                <TextBlock Text="{Binding Resume}" Foreground="{StaticResource Ambre}" FontWeight="SemiBold" TextWrapping="Wrap" />
+            </Border>
+
+            <TextBlock DockPanel.Dock="Bottom" Text="{Binding Message}" Foreground="{StaticResource Vert}" Margin="0,10,0,0" />
+
+            <!-- En-têtes de colonnes -->
+            <Grid DockPanel.Dock="Top" Margin="14,0,14,6">
+                <Grid.ColumnDefinitions>
+                    <ColumnDefinition Width="150" />
+                    <ColumnDefinition Width="90" />
+                    <ColumnDefinition Width="2*" />
+                    <ColumnDefinition Width="60" />
+                    <ColumnDefinition Width="2*" />
+                    <ColumnDefinition Width="100" />
+                    <ColumnDefinition Width="1.4*" />
+                    <ColumnDefinition Width="90" />
+                    <ColumnDefinition Width="Auto" />
+                </Grid.ColumnDefinitions>
+                <TextBlock Text="BILLET" Style="{StaticResource Etiquette}" />
+                <TextBlock Grid.Column="1" Text="VENDU LE" Style="{StaticResource Etiquette}" />
+                <TextBlock Grid.Column="2" Text="VOYAGE" Style="{StaticResource Etiquette}" />
+                <TextBlock Grid.Column="3" Text="CODE" Style="{StaticResource Etiquette}" />
+                <TextBlock Grid.Column="4" Text="PASSAGER" Style="{StaticResource Etiquette}" />
+                <TextBlock Grid.Column="5" Text="MONTANT" Style="{StaticResource Etiquette}" />
+                <TextBlock Grid.Column="6" Text="PAIEMENT · VENDEUR" Style="{StaticResource Etiquette}" />
+                <TextBlock Grid.Column="7" Text="STATUT" Style="{StaticResource Etiquette}" />
+            </Grid>
+
+            <Grid>
+                <TextBlock Text="Aucune vente trouvée pour cette recherche et cette période." Foreground="{StaticResource Discret}" Margin="14,10"
+                           Visibility="{Binding Vide, Converter={StaticResource BoolVersVisible}}" />
+                <ScrollViewer VerticalScrollBarVisibility="Auto">
+                    <ItemsControl ItemsSource="{Binding Ventes}">
+                        <ItemsControl.ItemTemplate>
+                            <DataTemplate>
+                                <Border Background="{StaticResource Panneau2}" BorderBrush="{StaticResource Bordure}" BorderThickness="1"
+                                        CornerRadius="10" Padding="14,10" Margin="0,0,0,6">
+                                    <Grid>
+                                        <Grid.ColumnDefinitions>
+                                            <ColumnDefinition Width="150" />
+                                            <ColumnDefinition Width="90" />
+                                            <ColumnDefinition Width="2*" />
+                                            <ColumnDefinition Width="60" />
+                                            <ColumnDefinition Width="2*" />
+                                            <ColumnDefinition Width="100" />
+                                            <ColumnDefinition Width="1.4*" />
+                                            <ColumnDefinition Width="90" />
+                                            <ColumnDefinition Width="Auto" />
+                                        </Grid.ColumnDefinitions>
+                                        <TextBlock Text="{Binding Numero}" FontFamily="{StaticResource Mono}" FontWeight="Bold" Foreground="{StaticResource Ambre}" VerticalAlignment="Center" />
+                                        <TextBlock Grid.Column="1" Text="{Binding DateVente}" Foreground="{StaticResource Texte2}" VerticalAlignment="Center" />
+                                        <TextBlock Grid.Column="2" Text="{Binding Voyage}" Foreground="{StaticResource Texte}" TextWrapping="Wrap" VerticalAlignment="Center" Margin="0,0,8,0" />
+                                        <TextBlock Grid.Column="3" Text="{Binding Siege}" FontFamily="{StaticResource Mono}" FontWeight="Bold" Foreground="{StaticResource Texte}" VerticalAlignment="Center" />
+                                        <StackPanel Grid.Column="4" VerticalAlignment="Center" Margin="0,0,8,0">
+                                            <TextBlock Text="{Binding Passager}" FontWeight="SemiBold" Foreground="{StaticResource Texte}" />
+                                            <TextBlock Text="{Binding Contact}" FontSize="12" Foreground="{StaticResource Discret}" TextWrapping="Wrap" />
+                                        </StackPanel>
+                                        <TextBlock Grid.Column="5" Text="{Binding MontantTexte}" FontFamily="{StaticResource Mono}" Foreground="{StaticResource Texte}" VerticalAlignment="Center" />
+                                        <TextBlock Grid.Column="6" Text="{Binding Paiement}" FontSize="12" Foreground="{StaticResource Texte2}" TextWrapping="Wrap" VerticalAlignment="Center" />
+                                        <TextBlock Grid.Column="7" Text="{Binding Statut}" FontSize="11" FontWeight="Bold" VerticalAlignment="Center">
+                                            <TextBlock.Style>
+                                                <Style TargetType="TextBlock">
+                                                    <Setter Property="Foreground" Value="{StaticResource Vert}" />
+                                                    <Style.Triggers>
+                                                        <DataTrigger Binding="{Binding Statut}" Value="ANNULÉ"><Setter Property="Foreground" Value="{StaticResource Rouge}" /></DataTrigger>
+                                                        <DataTrigger Binding="{Binding Statut}" Value="REPORTÉ"><Setter Property="Foreground" Value="{StaticResource Ambre}" /></DataTrigger>
+                                                        <DataTrigger Binding="{Binding Statut}" Value="EMBARQUÉ"><Setter Property="Foreground" Value="{StaticResource Cyan}" /></DataTrigger>
+                                                    </Style.Triggers>
+                                                </Style>
+                                            </TextBlock.Style>
+                                        </TextBlock>
+                                        <StackPanel Grid.Column="8" Orientation="Horizontal">
+                                            <Button Content="Réimprimer" Style="{StaticResource BoutonContour}" Height="34" Margin="0,0,6,0"
+                                                    Command="{Binding DataContext.ReimprimerCommand, RelativeSource={RelativeSource AncestorType=UserControl}}"
+                                                    CommandParameter="{Binding}" />
+                                            <Button Content="Reporter" Style="{StaticResource BoutonContour}" Height="34" Margin="0,0,6,0" Click="OnReporterClick" Tag="{Binding}"
+                                                    Visibility="{Binding PeutModifier, Converter={StaticResource BoolVersVisible}}" />
+                                            <Button Content="Annuler" Style="{StaticResource BoutonContour}" Height="34" Foreground="{StaticResource Rouge}"
+                                                    Command="{Binding DataContext.AnnulerCommand, RelativeSource={RelativeSource AncestorType=UserControl}}"
+                                                    CommandParameter="{Binding}" Visibility="{Binding PeutModifier, Converter={StaticResource BoolVersVisible}}" />
+                                        </StackPanel>
+                                    </Grid>
+                                </Border>
+                            </DataTemplate>
+                        </ItemsControl.ItemTemplate>
+                    </ItemsControl>
+                </ScrollViewer>
+            </Grid>
+        </DockPanel>
+    </Border>
+</UserControl>

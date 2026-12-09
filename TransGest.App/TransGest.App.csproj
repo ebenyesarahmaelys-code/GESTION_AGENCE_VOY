@@ -1,20 +1,33 @@
 <Project Sdk="Microsoft.NET.Sdk">
-  <!-- L'application WPF : les écrans. -->
+  <!-- L'application WPF : les écrans par rôle (Guichet, Pilotage, Embarquement, Gestion, Client). -->
   <PropertyGroup>
     <OutputType>WinExe</OutputType>
-    <!-- windows10.0.19041 : donne accès à l'OCR intégré de Windows (scan de la CNI) -->
+    <!-- windows10.0.19041 : donne accès à l'OCR intégré de Windows (lecture de la CNI) -->
     <TargetFramework>net10.0-windows10.0.19041.0</TargetFramework>
     <UseWPF>true</UseWPF>
     <ImplicitUsings>enable</ImplicitUsings>
     <Nullable>enable</Nullable>
+    <AssemblyName>TransGest</AssemblyName>
+    <RootNamespace>TransGest.App</RootNamespace>
   </PropertyGroup>
   <ItemGroup>
+    <!-- Petit serveur web intégré (Kestrel) : le téléphone du contrôleur sert de scanner. Inclus dans .NET, rien à télécharger. -->
+    <FrameworkReference Include="Microsoft.AspNetCore.App" />
+  </ItemGroup>
+  <ItemGroup>
+    <!-- La page web du téléphone et le décodeur de QR code (jsQR, licence Apache 2.0), rangés dans le .exe -->
+    <EmbeddedResource Include="Mobile\index.html" LogicalName="Mobile.index.html" />
+    <EmbeddedResource Include="Mobile\jsQR.js" LogicalName="Mobile.jsQR.js" />
+  </ItemGroup>
+  <ItemGroup>
+    <PackageReference Include="QuestPDF" Version="2024.10.2" />
+    <PackageReference Include="QRCoder" Version="1.6.0" />
     <!-- Webcam pour le scan de la CNI -->
     <PackageReference Include="OpenCvSharp4" Version="4.10.0.20241108" />
     <PackageReference Include="OpenCvSharp4.runtime.win" Version="4.10.0.20241108" />
   </ItemGroup>
   <ItemGroup>
-    <ProjectReference Include="..\TransGest.Core\TransGest.Core.csproj" />
-    <ProjectReference Include="..\TransGest.Data\TransGest.Data.csproj" />
+    <ProjectReference Include="..\TransGest.Metier\TransGest.Metier.csproj" />
+    <ProjectReference Include="..\TransGest.Donnees\TransGest.Donnees.csproj" />
   </ItemGroup>
 </Project>

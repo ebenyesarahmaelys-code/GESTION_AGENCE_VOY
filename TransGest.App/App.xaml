@@ -2,9 +2,9 @@
              xmlns="http://schemas.microsoft.com/winfx/2006/xaml/presentation"
              xmlns:x="http://schemas.microsoft.com/winfx/2006/xaml"
              ShutdownMode="OnExplicitShutdown">
+    <!-- Pas de StartupUri : App.xaml.cs prépare la base puis ouvre la connexion -->
     <Application.Resources>
         <ResourceDictionary>
-            <!-- Le thème de l'application : couleurs, boutons, champs, cartes (Styles/Theme.xaml) -->
             <ResourceDictionary.MergedDictionaries>
                 <ResourceDictionary Source="Styles/Theme.xaml" />
             </ResourceDictionary.MergedDictionaries>
