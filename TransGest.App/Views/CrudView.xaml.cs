@@ -79,11 +79,12 @@ public sealed class SectionLignes : SectionCrud
     public override string? Ajouter(Func<string, string> t, Func<string, object?> c)
     {
         if (c("depart") is not Agence d || c("arrivee") is not Agence a) return "Choisissez le poste de départ et le poste d'arrivée.";
-        return Lire(t, out int std, out int vip, out int duree) ?? Session.Admin.AjouterLigne(d.Id, a.Id, std, vip, duree, Admin);
+        return Lire(t, out int std, out int vip, out int duree) ?? DepotsEquipe.AjouterLigne(d.Id, a.Id, std, vip, duree);
     }
+    // Enregistrement par le dépôt des lignes de Tracy (TransGest.Data/Depots/DepotLignes.cs)
     public override string? Modifier(object l, Func<string, string> t, Func<string, object?> c) =>
-        Lire(t, out int std, out int vip, out int duree) ?? Session.Admin.ModifierLigne(((Ligne)l).Id, std, vip, duree, Admin);
-    public override string? Supprimer(object l) => Session.Admin.SupprimerLigne(((Ligne)l).Id, Admin);
+        Lire(t, out int std, out int vip, out int duree) ?? DepotsEquipe.ModifierLigne(((Ligne)l).Id, std, vip, duree);
+    public override string? Supprimer(object l) => DepotsEquipe.SupprimerLigne(((Ligne)l).Id);
     public override string Nom(object l) => l.ToString() ?? "";
 }
 
