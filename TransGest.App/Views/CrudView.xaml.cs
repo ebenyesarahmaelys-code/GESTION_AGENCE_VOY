@@ -118,10 +118,11 @@ public sealed class SectionCars : SectionCrud
         return null;
     }
     public override string? Ajouter(Func<string, string> t, Func<string, object?> c) =>
-        Lire(t, c, out var classe, out int places, out int poste) ?? Session.Admin.AjouterVehicule(t("immat"), t("modele"), classe, places, poste, Admin);
+        Lire(t, c, out var classe, out int places, out int poste) ?? DepotsEquipe.AjouterCar(t("immat"), t("modele"), classe, places, poste);
+    // Enregistrement par le dépôt des cars de Louis (TransGest.Data/Depots/DepotVehicules.cs)
     public override string? Modifier(object l, Func<string, string> t, Func<string, object?> c) =>
-        Lire(t, c, out var classe, out int places, out int poste) ?? Session.Admin.ModifierVehicule(((Vehicule)l).Id, t("immat"), t("modele"), classe, places, poste, Admin);
-    public override string? Supprimer(object l) => Session.Admin.SupprimerVehicule(((Vehicule)l).Id, Admin);
+        Lire(t, c, out var classe, out int places, out int poste) ?? DepotsEquipe.ModifierCar(((Vehicule)l).Id, t("immat"), t("modele"), classe, places, poste);
+    public override string? Supprimer(object l) => DepotsEquipe.SupprimerCar(((Vehicule)l).Id);
     public override string Nom(object l) => ((Vehicule)l).Immatriculation;
 }
 
@@ -143,10 +144,11 @@ public sealed class SectionChauffeurs : SectionCrud
         return new() { ["nom"] = x.Nom, ["tel"] = x.Telephone, ["permis"] = x.NumeroPermis, ["poste"] = x.AgenceId };
     }
     public override string? Ajouter(Func<string, string> t, Func<string, object?> c) =>
-        c("poste") is Agence a ? Session.Admin.AjouterChauffeur(t("nom"), t("tel"), t("permis"), a.Id, Admin) : "Choisissez le poste du chauffeur.";
+        c("poste") is Agence a ? DepotsEquipe.AjouterChauffeur(t("nom"), t("tel"), t("permis"), a.Id) : "Choisissez le poste du chauffeur.";
+    // Enregistrement par le dépôt des chauffeurs de Louis (TransGest.Data/Depots/DepotChauffeurs.cs)
     public override string? Modifier(object l, Func<string, string> t, Func<string, object?> c) =>
-        c("poste") is Agence a ? Session.Admin.ModifierChauffeur(((Chauffeur)l).Id, t("nom"), t("tel"), t("permis"), a.Id, Admin) : "Choisissez le poste du chauffeur.";
-    public override string? Supprimer(object l) => Session.Admin.SupprimerChauffeur(((Chauffeur)l).Id, Admin);
+        c("poste") is Agence a ? DepotsEquipe.ModifierChauffeur(((Chauffeur)l).Id, t("nom"), t("tel"), t("permis"), a.Id) : "Choisissez le poste du chauffeur.";
+    public override string? Supprimer(object l) => DepotsEquipe.SupprimerChauffeur(((Chauffeur)l).Id);
     public override string Nom(object l) => ((Chauffeur)l).Nom;
 }
 
