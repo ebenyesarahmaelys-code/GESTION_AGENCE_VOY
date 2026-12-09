@@ -19,14 +19,35 @@ public sealed class BaseDeDonnees
     /// <summary>L'employé connecté sur CETTE machine (pour le journal d'activité).</summary>
     public int? UtilisateurId { get; set; }
 
-    public BaseDeDonnees(string serveur)
+    /// <summary>La base utilisée : « transgest » au départ, « transgest_complet » quand l'application branche les dépôts dessus.</summary>
+    public string NomDeLaBase { get; }
+
+    /// <summary>
+    /// >>> FONCTIONNALITE : BRANCHEMENT SUR LA VERSION COMPLÈTE
+    /// true = les dépôts de l'équipe travaillent dans la base de l'application (transgest_complet) :
+    /// le journal va dans la table Audit et chaque écriture augmente le numéro de version, pour que les autres machines se mettent à jour.
+    /// </summary>
+    public static bool BaseComplete { get; private set; }
+
+    public BaseDeDonnees(string serveur) : this(serveur, NomBase, creerTables: true) { }
+
+    /// <summary>Branche les dépôts sur une base qui existe déjà (celle de l'application), sans créer d'autres tables.</summary>
+    public static BaseDeDonnees SurBaseComplete(string serveur, string nomBase)
+    {
+        BaseComplete = true;
+        return new BaseDeDonnees(serveur, nomBase, creerTables: false);
+    }
+
+    private BaseDeDonnees(string serveur, string nomBase, bool creerTables)
     {
         Serveur = string.IsNullOrWhiteSpace(serveur) ? "localhost" : serveur.Trim();
+        NomDeLaBase = nomBase;
+        if (!creerTables) return;
         // 1) Créer la base si elle n'existe pas encore, 2) créer les tables.
         using (var c = new MySqlConnection(Chaine(avecBase: false)))
         {
             c.Open();
-            Executer(c, $"CREATE DATABASE IF NOT EXISTS {NomBase} CHARACTER SET utf8mb4 COLLATE utf8mb4_unicode_ci");
+            Executer(c, $"CREATE DATABASE IF NOT EXISTS {NomDeLaBase} CHARACTER SET utf8mb4 COLLATE utf8mb4_unicode_ci");
         }
         using var c2 = Ouvrir();
         Executer(c2, Schema);
@@ -34,7 +55,7 @@ public sealed class BaseDeDonnees
 
     private string Chaine(bool avecBase) =>
         $"Server={Serveur};Port=3306;User ID={Utilisateur};Password={MotDePasse};" +
-        (avecBase ? $"Database={NomBase};" : "") + "Connection Timeout=5;";
+        (avecBase ? $"Database={NomDeLaBase};" : "") + "Connection Timeout=5;Persist Security Info=true;AllowPublicKeyRetrieval=true;";
 
     public MySqlConnection Ouvrir()
     {
@@ -57,8 +78,18 @@ public sealed class BaseDeDonnees
 
     public static int Executer(MySqlConnection c, string sql, params (string nom, object? valeur)[] parametres)
     {
-        using var cmd = Commande(c, sql, parametres);
-        return cmd.ExecuteNonQuery();
+        int n;
+        using (var cmd = Commande(c, sql, parametres)) n = cmd.ExecuteNonQuery();
+        // Sur la base de l'application : on signale le changement aux autres machines (elles rechargent leurs écrans)
+        if (BaseComplete && EstUneEcriture(sql))
+            using (var v = Commande(c, "UPDATE VersionDonnees SET Numero = Numero + 1 WHERE Id = 1")) v.ExecuteNonQuery();
+        return n;
+    }
+
+    private static bool EstUneEcriture(string sql)
+    {
+        string debut = sql.TrimStart().ToUpperInvariant();
+        return debut.StartsWith("INSERT") || debut.StartsWith("UPDATE") || debut.StartsWith("DELETE");
     }
 
     public static long Compter(MySqlConnection c, string sql, params (string nom, object? valeur)[] parametres)
@@ -71,9 +102,15 @@ public sealed class BaseDeDonnees
 
     // >>> FONCTIONNALITE : JOURNAL D'ACTIVITÉ (ce que l'admin voit en direct depuis sa machine)
     /// <summary>Note une action dans la table Activites. Toutes les machines écrivent dans la même table.</summary>
-    public void Journaliser(MySqlConnection c, string action) =>
-        Executer(c, "INSERT INTO Activites (DateHeure, EmployeId, Poste, Action) VALUES (NOW(), @e, @p, @a)",
-            ("@e", UtilisateurId), ("@p", Environment.MachineName), ("@a", action));
+    public void Journaliser(MySqlConnection c, string action)
+    {
+        if (BaseComplete)   // base de l'application : même journal que le reste (table Audit, vu par l'administrateur)
+            Executer(c, "INSERT INTO Audit (UtilisateurId, Action, Motif, Date) VALUES (@u, @a, @p, @d)",
+                ("@u", UtilisateurId ?? 0), ("@a", action), ("@p", "Poste " + Environment.MachineName), ("@d", DateTime.Now.ToString("yyyy-MM-dd HH:mm:ss")));
+        else
+            Executer(c, "INSERT INTO Activites (DateHeure, EmployeId, Poste, Action) VALUES (NOW(), @e, @p, @a)",
+                ("@e", UtilisateurId), ("@p", Environment.MachineName), ("@a", action));
+    }
 
     private const string Schema = """
         CREATE TABLE IF NOT EXISTS Agences (
