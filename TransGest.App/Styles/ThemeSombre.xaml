@@ -12,4 +12,8 @@
     <SolidColorBrush x:Key="Texte" Color="#F3F4F6" />
     <SolidColorBrush x:Key="Texte2" Color="#D1D5DB" />
     <SolidColorBrush x:Key="Discret" Color="#9CA3AF" />
+
+    <!-- Bordures -->
+    <SolidColorBrush x:Key="Bordure" Color="#263248" />
+    <SolidColorBrush x:Key="Bordure2" Color="#34445F" />
 </ResourceDictionary>
