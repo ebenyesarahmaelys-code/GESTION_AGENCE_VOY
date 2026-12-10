@@ -2,7 +2,7 @@
         xmlns="http://schemas.microsoft.com/winfx/2006/xaml/presentation"
         xmlns:x="http://schemas.microsoft.com/winfx/2006/xaml"
         Title="TransGest — Scanner la CNI" Width="980" Height="640"
-        WindowStartupLocation="CenterOwner" Background="{StaticResource Fond}">
+        WindowStartupLocation="CenterOwner" Background="{DynamicResource Fond}">
     <!-- >>> FONCTIONNALITE : SCAN DE LA CNI. À gauche la webcam (ou la photo importée), à droite ce qui a été lu. -->
     <Grid Margin="18">
         <Grid.ColumnDefinitions>
@@ -35,12 +35,12 @@
                     <Button Content="Annuler (saisie manuelle)" Style="{StaticResource BoutonContour}" Height="40" Margin="0,8,0,0" Click="OnAnnuler" />
                 </StackPanel>
                 <StackPanel>
-                    <TextBlock Text="CE QUI A ÉTÉ LU" Style="{StaticResource Etiquette}" Foreground="{StaticResource Ambre}" Margin="0,0,0,12" />
+                    <TextBlock Text="CE QUI A ÉTÉ LU" Style="{StaticResource Etiquette}" Foreground="{DynamicResource Ambre}" Margin="0,0,0,12" />
                     <TextBlock Text="NOM ET PRÉNOMS" Style="{StaticResource Etiquette}" />
                     <TextBox x:Name="TxtNom" Margin="0,0,0,12" TextChanged="OnChamp" />
                     <TextBlock Text="N° CNI" Style="{StaticResource Etiquette}" />
                     <TextBox x:Name="TxtCni" FontFamily="{StaticResource Mono}" Margin="0,0,0,12" TextChanged="OnChamp" />
-                    <TextBlock x:Name="TxtEtat" TextWrapping="Wrap" FontSize="13" Foreground="{StaticResource Discret}"
+                    <TextBlock x:Name="TxtEtat" TextWrapping="Wrap" FontSize="13" Foreground="{DynamicResource Discret}"
                                Text="Cliquez sur « Capturer » (ou importez une photo). Vérifiez toujours les informations avant de valider." />
                 </StackPanel>
             </DockPanel>
