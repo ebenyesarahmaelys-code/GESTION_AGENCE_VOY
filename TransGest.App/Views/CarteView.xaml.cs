@@ -84,24 +84,47 @@ public partial class CarteView : UserControl, IFermable
     private Point? _appui;
     private Point _decalageDepart;
 
-    /// <summary>Position de la souris en coordonnées de la carte (700 × 1004), avant zoom.</summary>
-    private Point PointCarte(MouseEventArgs e) => e.GetPosition((UIElement)Monde.Parent);
+    /// <summary>Position de la souris dans la vue (le cadre entier).</summary>
+    private Point PointCarte(MouseEventArgs e) => e.GetPosition(Vue);
+
+    /// <summary>L'échelle « tout le Cameroun » : la carte entière tient dans le cadre (recalculée si la fenêtre change de taille).</summary>
+    private double _base = 1;
+    /// <summary>Le zoom par rapport à « tout le Cameroun » (1 = tout le pays, 8 = au plus près).</summary>
+    private double ZoomRelatif => Zoom.ScaleX / _base;
+    private Point Centre => new(Vue.ActualWidth / 2, Vue.ActualHeight / 2);
+
+    private void OnTailleVue(object sender, SizeChangedEventArgs e)
+    {
+        if (Vue.ActualWidth < 10 || Vue.ActualHeight < 10) return;
+        double relatif = ZoomRelatif;
+        _base = Math.Min(Vue.ActualWidth / Carte.Largeur, Vue.ActualHeight / Carte.Hauteur);
+        if (relatif <= 1.0001) Ajuster();
+        else { Zoom.ScaleX = Zoom.ScaleY = _base * relatif; Borner(); }
+        DessinerFond();
+        Dessiner();
+    }
+
+    /// <summary>Tout le Cameroun, centré dans le cadre.</summary>
+    private void Ajuster()
+    {
+        Zoom.ScaleX = Zoom.ScaleY = _base;
+        Decalage.X = (Vue.ActualWidth - Carte.Largeur * _base) / 2;
+        Decalage.Y = (Vue.ActualHeight - Carte.Hauteur * _base) / 2;
+    }
 
     private void OnMolette(object sender, MouseWheelEventArgs e) => Zoomer(e.Delta > 0 ? 1.2 : 1 / 1.2, PointCarte(e));
-    private static readonly Point Centre = new(Carte.Largeur / 2, Carte.Hauteur / 2);
     private void OnPlus(object sender, RoutedEventArgs e) => Zoomer(1.3, Centre);
     private void OnMoins(object sender, RoutedEventArgs e) => Zoomer(1 / 1.3, Centre);
-    private void OnRecentrer(object sender, RoutedEventArgs e) { Zoom.ScaleX = Zoom.ScaleY = 1; Decalage.X = Decalage.Y = 0; DessinerFond(); Dessiner(); }
+    private void OnRecentrer(object sender, RoutedEventArgs e) { Ajuster(); DessinerFond(); Dessiner(); }
 
     /// <summary>Zoom sur le triangle Douala – Yaoundé – Bafoussam (là où roulent les lignes).</summary>
     private void OnZoneLignes(object sender, RoutedEventArgs e)
     {
-        Zoom.ScaleX = Zoom.ScaleY = 1;
-        Decalage.X = Decalage.Y = 0;
         var cible = Carte.Projeter(4.55, 10.6);
-        Zoom.ScaleX = Zoom.ScaleY = 4;
-        Decalage.X = Centre.X - cible.X * 4;
-        Decalage.Y = Centre.Y - cible.Y * 4;
+        double s = _base * 4;
+        Zoom.ScaleX = Zoom.ScaleY = s;
+        Decalage.X = Centre.X - cible.X * s;
+        Decalage.Y = Centre.Y - cible.Y * s;
         Borner();
         DessinerFond();
         Dessiner();
@@ -110,9 +133,8 @@ public partial class CarteView : UserControl, IFermable
     /// <summary>Zoom vers un point : ce qui est sous la souris reste sous la souris.</summary>
     private void Zoomer(double facteur, Point vers)
     {
-        double ancien = Zoom.ScaleX, nouveau = Math.Clamp(ancien * facteur, 1, 8);
-        if (nouveau == ancien) return;
-        // point du monde sous la souris
+        double ancien = Zoom.ScaleX, nouveau = Math.Clamp(ancien * facteur, _base, _base * 8);
+        if (Math.Abs(nouveau - ancien) < 0.0001) return;
         double mx = (vers.X - Decalage.X) / ancien, my = (vers.Y - Decalage.Y) / ancien;
         Zoom.ScaleX = Zoom.ScaleY = nouveau;
         Decalage.X = vers.X - mx * nouveau;
@@ -122,11 +144,12 @@ public partial class CarteView : UserControl, IFermable
         Dessiner();
     }
 
+    /// <summary>On ne sort pas de la carte : si elle est plus petite que le cadre, elle reste centrée ; sinon elle couvre le cadre.</summary>
     private void Borner()
     {
-        double s = Zoom.ScaleX;
-        Decalage.X = Math.Clamp(Decalage.X, Carte.Largeur - Carte.Largeur * s, 0);
-        Decalage.Y = Math.Clamp(Decalage.Y, Carte.Hauteur - Carte.Hauteur * s, 0);
+        double s = Zoom.ScaleX, l = Carte.Largeur * s, h = Carte.Hauteur * s, W = Vue.ActualWidth, H = Vue.ActualHeight;
+        Decalage.X = l <= W ? (W - l) / 2 : Math.Clamp(Decalage.X, W - l, 0);
+        Decalage.Y = h <= H ? (H - h) / 2 : Math.Clamp(Decalage.Y, H - h, 0);
     }
 
     private void OnAppui(object sender, MouseButtonEventArgs e)
@@ -159,7 +182,7 @@ public partial class CarteView : UserControl, IFermable
     {
         Fond.Children.Clear();
         double k = 1 / Zoom.ScaleX;   // les textes et les traits gardent la même taille à l'écran quand on zoome
-        bool detail = Zoom.ScaleX >= 1.6;
+        bool detail = ZoomRelatif >= 1.6;
         Brush B(byte r, byte g, byte b, byte a = 255) => new SolidColorBrush(Color.FromArgb(a, r, g, b));
         var discret = (Brush)FindResource("Discret");
 
@@ -272,7 +295,7 @@ public partial class CarteView : UserControl, IFermable
         // L'échelle et le nord
         double km100 = (Carte.Projeter(0, 9.9) - Carte.Projeter(0, 9.0)).Length;   // 100 km ≈ 0,9° de longitude à l'équateur
         var bas = new Point((Carte.Largeur - 20 - km100 * k * 1) - 10, Carte.Hauteur - 30);
-        if (Zoom.ScaleX < 1.05)
+        if (ZoomRelatif < 1.05)
         {
             Fond.Children.Add(new Rectangle { Width = km100, Height = 4, Fill = (Brush)FindResource("Texte2"), IsHitTestVisible = false });
             Canvas.SetLeft(Fond.Children[^1], bas.X); Canvas.SetTop(Fond.Children[^1], bas.Y);

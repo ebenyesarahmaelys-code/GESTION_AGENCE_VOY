@@ -10,7 +10,7 @@ namespace TransGest.App.ViewModels;
 /// <summary>Un départ proposé pour le colis (aujourd'hui et les 2 jours suivants, pas encore parti).</summary>
 public record DepartColisItem(Depart Depart)
 {
-    public string Libelle => $"{Depart.Ligne} · {Depart.DateHeure:ddd dd/MM · HH:mm} · {Depart.Vehicule?.Immatriculation}";
+    public string Libelle => $"Car {Depart.Vehicule?.Immatriculation} · {Depart.Ligne} · départ {Depart.DateHeure:ddd dd/MM à HH:mm}";
 }
 
 /// <summary>Un colis dans la liste « Colis récents » du caissier.</summary>

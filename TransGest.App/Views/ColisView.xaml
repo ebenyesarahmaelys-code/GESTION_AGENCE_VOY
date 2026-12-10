@@ -100,7 +100,7 @@
                             </StackPanel>
                             <CheckBox Grid.Column="6" Content="Fragile" IsChecked="{Binding Fragile}" VerticalAlignment="Bottom" Margin="0,0,0,10" />
                         </Grid>
-                        <TextBlock Text="PART AVEC LE DÉPART" Style="{StaticResource Etiquette}" Margin="0,12,0,0" />
+                        <TextBlock Text="VOYAGE DANS LA SOUTE DU CAR (le même car que les passagers)" Style="{StaticResource Etiquette}" Margin="0,12,0,0" />
                         <ComboBox ItemsSource="{Binding Departs}" SelectedItem="{Binding Depart}" DisplayMemberPath="Libelle" Height="40" />
                     </StackPanel>
                 </ScrollViewer>
