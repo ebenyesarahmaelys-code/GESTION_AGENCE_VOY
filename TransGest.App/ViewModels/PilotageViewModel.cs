@@ -383,15 +383,35 @@ public class PilotageViewModel : ViewModelBase
     /// <summary>Un mot pour l'administration (panne, affluence, incident…), facultatif.</summary>
     public string CommentaireRapport { get => _commentaire; set => Changer(ref _commentaire, value); }
 
-    private void EnvoyerRapport()
+    /// <summary>
+    /// Le rapport arrive dans l'onglet Rapports de l'administrateur ET part par e-mail (PDF en pièce jointe)
+    /// à l'adresse de l'administration réglée sur ce poste.
+    /// </summary>
+    private async void EnvoyerRapport()
     {
         var u = Session.Utilisateur!;
         var rapport = Session.Rapports.Jour(Agence, _jour);
-        try { Session.Communication.EnvoyerRapport(rapport, Agence, CommentaireRapport, u.Id, u.Nom); }
+        string commentaire = CommentaireRapport;
+        try { Session.Communication.EnvoyerRapport(rapport, Agence, commentaire, u.Id, u.Nom); }
         catch (Exception ex) { Message = "Le rapport n'est pas parti : " + ex.Message; MessageOk = false; return; }
-        Message = $"Rapport du {_jour:dd/MM} envoyé à l'administration ({rapport.TotalBillets} billet(s), {Tarifs.Fcfa(rapport.TotalMontant)}).";
+        string resume = $"Rapport du {_jour:dd/MM} envoyé à l'administration ({rapport.TotalBillets} billet(s), {Tarifs.Fcfa(rapport.TotalMontant)}).";
+        Message = resume + " Envoi de l'e-mail…";
         MessageOk = true;
         CommentaireRapport = "";
+
+        if (!Courriel.EstConfigure) { Message = resume + " (E-mail non envoyé : l'envoi n'est pas réglé sur ce poste.)"; return; }
+        string? erreur;
+        try
+        {
+            string pdf = DocumentsPdf.RapportDuJour(rapport, u.Nom);
+            string texte = $"Bonjour,\n\nVoici le rapport du {_jour:dddd dd/MM/yyyy}, envoyé par {u.Nom}.\n" +
+                           $"Billets vendus : {rapport.TotalBillets}\nRecette : {Tarifs.Fcfa(rapport.TotalMontant)}\n" +
+                           (commentaire.Trim() == "" ? "" : $"\nCommentaire du chef d'agence : {commentaire.Trim()}\n") +
+                           "\nLe rapport complet est en pièce jointe (PDF).\n\nTransGest";
+            erreur = await Courriel.EnvoyerAsync(Courriel.AdresseAdministration, $"TransGest · Rapport du {_jour:dd/MM/yyyy}", texte, pdf);
+        }
+        catch (Exception ex) { erreur = ex.Message; }
+        Message = erreur == null ? resume + $" E-mail envoyé à {Courriel.Masquer(Courriel.AdresseAdministration)}." : resume + " (E-mail non envoyé : " + erreur + ")";
     }
 
     // ---------------- >>> SUIVI DES CARS : en route (bouton Arrivé) + papiers et entretien ----------------

@@ -27,3 +27,9 @@ abcd efgh ijkl mnop
 ```
 
 Ce fichier reste sur le PC. Il ne doit jamais être ajouté à Git.
+
+Plus simple : l'administrateur peut faire ce réglage dans l'onglet **Règles de vente** (partie « Envoi des e-mails »).
+Le bouton **Enregistrer et envoyer un e-mail de test** écrit le fichier et dit tout de suite si Gmail accepte le compte.
+Une troisième adresse, facultative, reçoit les rapports du chef d'agence (PDF en pièce jointe).
+
+Si un e-mail ne part pas (colis, liste d'attente, rapport), une notification « E-mail non envoyé » donne la raison dans la cloche.

@@ -68,7 +68,7 @@
                 <StackPanel DockPanel.Dock="Top" Margin="0,0,0,12">
                     <TextBlock Text="2 · CHARGEMENT DES COLIS" Style="{StaticResource Etiquette}" />
                     <TextBlock Text="{Binding TitreVoyage}" FontSize="20" FontWeight="Bold" Foreground="{StaticResource Texte}" />
-                    <TextBlock Text="Cliquez sur un colis quand il est dans la soute. Un colis pas coché au GO part avec le départ suivant."
+                    <TextBlock Text="Les colis voyagent dans la soute de ce car, avec les passagers. Cliquez sur un colis quand il est chargé. Un colis pas coché au GO part avec le car suivant."
                                FontSize="13" Foreground="{StaticResource Discret}" TextWrapping="Wrap" Margin="0,2,0,0" />
                 </StackPanel>
                 <TextBlock DockPanel.Dock="Top" Text="Aucun colis pour ce voyage." Foreground="{StaticResource Discret}"

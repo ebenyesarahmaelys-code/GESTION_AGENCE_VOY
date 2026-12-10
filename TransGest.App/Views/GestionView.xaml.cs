@@ -1,5 +1,6 @@
 using System.Windows;
 using System.Windows.Controls;
+using TransGest.App.Services;
 using TransGest.App.ViewModels;
 
 namespace TransGest.App.Views;
@@ -16,6 +17,29 @@ public partial class GestionView : UserControl, IFermable
         InitializeComponent();
         DataContext = _vm;
         _vm.ConversationAjoutee += () => DefilementConversation.ScrollToEnd();
+        EmailExpediteur.Text = Courriel.AdresseExpediteur;
+        EmailAdministration.Text = Courriel.AdresseAdministration == Courriel.AdresseExpediteur ? "" : Courriel.AdresseAdministration;
+        if (!Courriel.EstConfigure) EmailCodeAide.Text = "Donné par Google : Compte > Sécurité > Mots de passe des applications.";
+    }
+
+    /// <summary>>>> ENVOI DES E-MAILS : enregistre le compte Gmail de ce poste puis s'envoie un e-mail de test.</summary>
+    private async void OnTesterEmail(object sender, RoutedEventArgs e)
+    {
+        string? erreur = Courriel.Enregistrer(EmailExpediteur.Text, EmailCode.Password, EmailAdministration.Text);
+        if (erreur != null) { Resultat(erreur, false); return; }
+        EmailCode.Clear();
+        EmailCodeAide.Text = "Laissez vide pour garder celui qui est enregistré.";
+        Resultat("Réglage enregistré. Envoi de l'e-mail de test…", true);
+        string destinataire = Courriel.AdresseAdministration;
+        erreur = await Courriel.EnvoyerAsync(destinataire, "TransGest · E-mail de test",
+            $"Bonjour,\n\nL'envoi des e-mails de TransGest fonctionne sur ce poste ({Environment.MachineName}).\n\nTransGest", signaler: false);
+        Resultat(erreur == null ? $"E-mail de test envoyé à {destinataire}. Regardez la boîte de réception (ou les spams)." : erreur, erreur == null);
+    }
+
+    private void Resultat(string texte, bool ok)
+    {
+        EmailResultat.Text = texte;
+        EmailResultat.Foreground = (System.Windows.Media.Brush)FindResource(ok ? "Vert" : "Rouge");
     }
 
     public void Fermer()

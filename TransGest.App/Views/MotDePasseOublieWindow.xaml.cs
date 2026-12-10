@@ -48,7 +48,7 @@ public partial class MotDePasseOublieWindow : Window
             $"Bonjour {compte.Value.Nom},\n\n" +
             $"Votre code pour changer le mot de passe de votre compte TransGest est : {code}\n\n" +
             $"Il est valable {TransGest.Data.DepotClients.MinutesCode} minutes. Si vous n'avez rien demandé, ignorez ce message : votre mot de passe ne change pas.\n\n" +
-            "TransGest");
+            "TransGest", signaler: false);
         BoutonEnvoyer.IsEnabled = true;
         if (erreur != null) { Afficher(erreur + " Vous pouvez aussi vous présenter au guichet avec votre CNI.", false); return; }
 

@@ -12,20 +12,19 @@
         <Border x:Name="Cadre" Style="{StaticResource Carte}" Padding="0" ClipToBounds="True" Margin="0,0,16,0" Background="#E4EADC"
                 MouseWheel="OnMolette" MouseLeftButtonDown="OnAppui" MouseMove="OnDeplacement" MouseLeftButtonUp="OnRelache" Cursor="SizeAll">
             <Grid>
-                <Viewbox Stretch="Uniform">
-                    <Canvas Width="700" Height="1004" ClipToBounds="True">
-                        <Canvas x:Name="Monde" Width="700" Height="1004">
-                            <Canvas.RenderTransform>
-                                <TransformGroup>
-                                    <ScaleTransform x:Name="Zoom" />
-                                    <TranslateTransform x:Name="Decalage" />
-                                </TransformGroup>
-                            </Canvas.RenderTransform>
-                            <Canvas x:Name="Fond" />
-                            <Canvas x:Name="Cars" />
-                        </Canvas>
+                <!-- La vue occupe tout le cadre : zoom et déplacement sur toute la largeur -->
+                <Canvas x:Name="Vue" ClipToBounds="True" SizeChanged="OnTailleVue">
+                    <Canvas x:Name="Monde" Width="700" Height="1004">
+                        <Canvas.RenderTransform>
+                            <TransformGroup>
+                                <ScaleTransform x:Name="Zoom" />
+                                <TranslateTransform x:Name="Decalage" />
+                            </TransformGroup>
+                        </Canvas.RenderTransform>
+                        <Canvas x:Name="Fond" />
+                        <Canvas x:Name="Cars" />
                     </Canvas>
-                </Viewbox>
+                </Canvas>
                 <!-- petits boutons de zoom -->
                 <StackPanel HorizontalAlignment="Left" VerticalAlignment="Top" Margin="12">
                     <Button Content="+" Style="{StaticResource BoutonContour}" Width="38" Height="34" Background="{StaticResource Panneau}" Click="OnPlus" Margin="0,0,0,6" />
