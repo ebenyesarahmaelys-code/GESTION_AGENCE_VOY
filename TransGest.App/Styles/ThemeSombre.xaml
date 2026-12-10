@@ -16,4 +16,17 @@
     <!-- Bordures -->
     <SolidColorBrush x:Key="Bordure" Color="#263248" />
     <SolidColorBrush x:Key="Bordure2" Color="#34445F" />
+
+    <!-- Accent (nommé « Ambre » pour ne rien casser dans les écrans) et ses fonds doux -->
+    <SolidColorBrush x:Key="Ambre" Color="#3B82F6" />
+    <SolidColorBrush x:Key="AmbreFonce" Color="#172A4D" />
+    <SolidColorBrush x:Key="Doux" Color="#172A4D" />
+
+    <!-- Couleurs d'état -->
+    <SolidColorBrush x:Key="Vert" Color="#4ADE80" />
+    <SolidColorBrush x:Key="Rouge" Color="#F87171" />
+    <SolidColorBrush x:Key="RougeDoux" Color="#3A1618" />
+    <SolidColorBrush x:Key="Cyan" Color="#38BDF8" />
+    <SolidColorBrush x:Key="Or" Color="#FBBF24" />
+    <SolidColorBrush x:Key="Orange" Color="#FB923C" />
 </ResourceDictionary>
