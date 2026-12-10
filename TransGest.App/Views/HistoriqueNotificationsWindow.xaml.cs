@@ -35,7 +35,7 @@ public partial class HistoriqueNotificationsWindow : Window
 
     private static string Libelle(string type) => type switch
     {
-        "promo" => "Promotions", "voyage" => "Voyages", "attente" => "Liste d'attente", "rapport" => "Rapports", "colis" => "Colis",
+        "promo" => "Promotions", "voyage" => "Voyages", "attente" => "Liste d'attente", "rapport" => "Rapports", "colis" => "Colis", "e-mail" => "E-mails non envoyés",
         _ => char.ToUpper(type[0]) + type[1..]
     };
 
