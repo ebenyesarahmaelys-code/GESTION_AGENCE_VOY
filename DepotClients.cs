@@ -9,8 +9,7 @@ namespace TransGest.Depots.Clients
     // TODO : aligner la signature sur IRepository.cs du dépôt (hypothèse : GetAll/GetById/Add/Update/Delete).
     public class DepotClients : IRepository<Client>
     {
-        // TODO : reprendre à l'identique la chaîne de connexion de DepotAgences.cs
-        private const string ChaineConnexion = "Server=127.0.0.1;Port=3306;Database=transgest;Uid=root;Pwd=;";
+        private const string ChaineConnexion = ConfigurationConnexionMySql.ChaineConnexion;
 
         private const string Colonnes = "id, nom, telephone, numero_cni";
 
