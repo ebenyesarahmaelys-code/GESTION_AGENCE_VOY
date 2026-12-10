@@ -1,0 +1,6 @@
+<UserControl x:Class="TransGest.App.Views.BoutonTheme"
+             xmlns="http://schemas.microsoft.com/winfx/2006/xaml/presentation"
+             xmlns:x="http://schemas.microsoft.com/winfx/2006/xaml">
+    <!-- Petit bouton qui bascule entre le mode clair et le mode sombre -->
+    <Button x:Name="Bouton" Style="{StaticResource BoutonContour}" Click="OnBasculerClick" ToolTip="Changer l'apparence" />
+</UserControl>
