@@ -7,6 +7,8 @@
     <SolidColorBrush x:Key="Fond" Color="#0B1220" />
     <SolidColorBrush x:Key="Panneau" Color="#111A2E" />
     <SolidColorBrush x:Key="Panneau2" Color="#172238" />
+    <!-- « Blanc » sert de fond de carte et de texte sur les boutons colorés : en sombre, bleu nuit -->
+    <SolidColorBrush x:Key="Blanc" Color="#111A2E" />
 
     <!-- Textes -->
     <SolidColorBrush x:Key="Texte" Color="#F3F4F6" />
