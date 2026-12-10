@@ -31,13 +31,13 @@
         <Setter Property="FontFamily" Value="Segoe UI" />
         <Setter Property="FontSize" Value="12" />
         <Setter Property="FontWeight" Value="SemiBold" />
-        <Setter Property="Foreground" Value="{StaticResource Discret}" />
+        <Setter Property="Foreground" Value="{DynamicResource Discret}" />
         <Setter Property="Margin" Value="0,0,0,8" />
     </Style>
 
     <Style x:Key="Carte" TargetType="Border">
-        <Setter Property="Background" Value="{StaticResource Panneau}" />
-        <Setter Property="BorderBrush" Value="{StaticResource Bordure}" />
+        <Setter Property="Background" Value="{DynamicResource Panneau}" />
+        <Setter Property="BorderBrush" Value="{DynamicResource Bordure}" />
         <Setter Property="BorderThickness" Value="1" />
         <Setter Property="CornerRadius" Value="12" />
         <Setter Property="Padding" Value="18" />
@@ -45,10 +45,10 @@
 
     <!-- Zones de saisie sombres -->
     <Style TargetType="TextBox">
-        <Setter Property="Background" Value="{StaticResource Panneau}" />
-        <Setter Property="Foreground" Value="{StaticResource Texte}" />
-        <Setter Property="CaretBrush" Value="{StaticResource Ambre}" />
-        <Setter Property="BorderBrush" Value="{StaticResource Bordure}" />
+        <Setter Property="Background" Value="{DynamicResource Panneau}" />
+        <Setter Property="Foreground" Value="{DynamicResource Texte}" />
+        <Setter Property="CaretBrush" Value="{DynamicResource Ambre}" />
+        <Setter Property="BorderBrush" Value="{DynamicResource Bordure}" />
         <Setter Property="FontSize" Value="15" />
         <Setter Property="Padding" Value="10,0" />
         <Setter Property="Height" Value="42" />
@@ -62,7 +62,7 @@
                     </Border>
                     <ControlTemplate.Triggers>
                         <Trigger Property="IsKeyboardFocused" Value="True">
-                            <Setter TargetName="Cadre" Property="BorderBrush" Value="{StaticResource Ambre}" />
+                            <Setter TargetName="Cadre" Property="BorderBrush" Value="{DynamicResource Ambre}" />
                         </Trigger>
                     </ControlTemplate.Triggers>
                 </ControlTemplate>
@@ -71,10 +71,10 @@
     </Style>
 
     <Style TargetType="PasswordBox">
-        <Setter Property="Background" Value="{StaticResource Panneau}" />
-        <Setter Property="BorderBrush" Value="{StaticResource Bordure}" />
-        <Setter Property="Foreground" Value="{StaticResource Texte}" />
-        <Setter Property="CaretBrush" Value="{StaticResource Ambre}" />
+        <Setter Property="Background" Value="{DynamicResource Panneau}" />
+        <Setter Property="BorderBrush" Value="{DynamicResource Bordure}" />
+        <Setter Property="Foreground" Value="{DynamicResource Texte}" />
+        <Setter Property="CaretBrush" Value="{DynamicResource Ambre}" />
         <Setter Property="FontSize" Value="15" />
         <Setter Property="Padding" Value="10,0" />
         <Setter Property="Height" Value="46" />
@@ -87,7 +87,7 @@
                     </Border>
                     <ControlTemplate.Triggers>
                         <Trigger Property="IsKeyboardFocused" Value="True">
-                            <Setter TargetName="Cadre" Property="BorderBrush" Value="{StaticResource Ambre}" />
+                            <Setter TargetName="Cadre" Property="BorderBrush" Value="{DynamicResource Ambre}" />
                         </Trigger>
                     </ControlTemplate.Triggers>
                 </ControlTemplate>
@@ -97,8 +97,8 @@
 
     <!-- Bouton principal (bleu, texte blanc) -->
     <Style x:Key="BoutonPrincipal" TargetType="Button">
-        <Setter Property="Background" Value="{StaticResource Ambre}" />
-        <Setter Property="Foreground" Value="{StaticResource Blanc}" />
+        <Setter Property="Background" Value="{DynamicResource Ambre}" />
+        <Setter Property="Foreground" Value="{DynamicResource Blanc}" />
         <Setter Property="FontSize" Value="15" />
         <Setter Property="FontWeight" Value="SemiBold" />
         <Setter Property="Height" Value="48" />
@@ -122,8 +122,8 @@
     <!-- Bouton discret (contour) -->
     <Style x:Key="BoutonContour" TargetType="Button">
         <Setter Property="Background" Value="Transparent" />
-        <Setter Property="Foreground" Value="{StaticResource Texte}" />
-        <Setter Property="BorderBrush" Value="{StaticResource Bordure2}" />
+        <Setter Property="Foreground" Value="{DynamicResource Texte}" />
+        <Setter Property="BorderBrush" Value="{DynamicResource Bordure2}" />
         <Setter Property="FontSize" Value="13" />
         <Setter Property="FontWeight" Value="SemiBold" />
         <Setter Property="Height" Value="38" />
@@ -137,7 +137,7 @@
                         <ContentPresenter HorizontalAlignment="Center" VerticalAlignment="Center" />
                     </Border>
                     <ControlTemplate.Triggers>
-                        <Trigger Property="IsMouseOver" Value="True"><Setter TargetName="Fond" Property="BorderBrush" Value="{StaticResource Ambre}" /></Trigger>
+                        <Trigger Property="IsMouseOver" Value="True"><Setter TargetName="Fond" Property="BorderBrush" Value="{DynamicResource Ambre}" /></Trigger>
                     </ControlTemplate.Triggers>
                 </ControlTemplate>
             </Setter.Value>
@@ -146,21 +146,21 @@
 
     <!-- Pastille à cocher (moyen de paiement) : un RadioButton habillé en bouton -->
     <Style x:Key="Pastille" TargetType="RadioButton">
-        <Setter Property="Foreground" Value="{StaticResource Texte}" />
+        <Setter Property="Foreground" Value="{DynamicResource Texte}" />
         <Setter Property="FontSize" Value="13" />
         <Setter Property="FontWeight" Value="Bold" />
         <Setter Property="Cursor" Value="Hand" />
         <Setter Property="Template">
             <Setter.Value>
                 <ControlTemplate TargetType="RadioButton">
-                    <Border x:Name="Fond" Height="42" CornerRadius="9" BorderThickness="1" BorderBrush="{StaticResource Bordure2}" Background="Transparent" Margin="0,0,8,0" Padding="12,0">
+                    <Border x:Name="Fond" Height="42" CornerRadius="9" BorderThickness="1" BorderBrush="{DynamicResource Bordure2}" Background="Transparent" Margin="0,0,8,0" Padding="12,0">
                         <ContentPresenter HorizontalAlignment="Center" VerticalAlignment="Center" />
                     </Border>
                     <ControlTemplate.Triggers>
                         <Trigger Property="IsChecked" Value="True">
-                            <Setter TargetName="Fond" Property="Background" Value="{StaticResource Ambre}" />
-                            <Setter TargetName="Fond" Property="BorderBrush" Value="{StaticResource Ambre}" />
-                            <Setter Property="Foreground" Value="{StaticResource Blanc}" />
+                            <Setter TargetName="Fond" Property="Background" Value="{DynamicResource Ambre}" />
+                            <Setter TargetName="Fond" Property="BorderBrush" Value="{DynamicResource Ambre}" />
+                            <Setter Property="Foreground" Value="{DynamicResource Blanc}" />
                         </Trigger>
                     </ControlTemplate.Triggers>
                 </ControlTemplate>
@@ -185,18 +185,18 @@
                         <Setter Property="Template">
                             <Setter.Value>
                                 <ControlTemplate TargetType="ListBoxItem">
-                                    <Border x:Name="Puce" Background="{StaticResource Panneau2}" BorderBrush="{StaticResource Bordure2}" BorderThickness="1"
+                                    <Border x:Name="Puce" Background="{DynamicResource Panneau2}" BorderBrush="{DynamicResource Bordure2}" BorderThickness="1"
                                             CornerRadius="9" Padding="10,7" Margin="0,0,6,6">
-                                        <ContentPresenter x:Name="Libelle" TextElement.Foreground="{StaticResource Texte2}" TextElement.FontSize="12" TextElement.FontWeight="SemiBold" />
+                                        <ContentPresenter x:Name="Libelle" TextElement.Foreground="{DynamicResource Texte2}" TextElement.FontSize="12" TextElement.FontWeight="SemiBold" />
                                     </Border>
                                     <ControlTemplate.Triggers>
                                         <Trigger Property="IsMouseOver" Value="True">
-                                            <Setter TargetName="Puce" Property="BorderBrush" Value="{StaticResource Ambre}" />
+                                            <Setter TargetName="Puce" Property="BorderBrush" Value="{DynamicResource Ambre}" />
                                         </Trigger>
                                         <Trigger Property="IsSelected" Value="True">
-                                            <Setter TargetName="Puce" Property="Background" Value="{StaticResource Ambre}" />
-                                            <Setter TargetName="Puce" Property="BorderBrush" Value="{StaticResource Ambre}" />
-                                            <Setter TargetName="Libelle" Property="TextElement.Foreground" Value="{StaticResource Blanc}" />
+                                            <Setter TargetName="Puce" Property="Background" Value="{DynamicResource Ambre}" />
+                                            <Setter TargetName="Puce" Property="BorderBrush" Value="{DynamicResource Ambre}" />
+                                            <Setter TargetName="Libelle" Property="TextElement.Foreground" Value="{DynamicResource Blanc}" />
                                         </Trigger>
                                     </ControlTemplate.Triggers>
                                 </ControlTemplate>
@@ -218,22 +218,22 @@
                         <Setter Property="Template">
                             <Setter.Value>
                                 <ControlTemplate TargetType="ListBoxItem">
-                                    <Border x:Name="Puce" Background="{StaticResource Panneau2}" BorderBrush="{StaticResource Bordure2}" BorderThickness="1"
+                                    <Border x:Name="Puce" Background="{DynamicResource Panneau2}" BorderBrush="{DynamicResource Bordure2}" BorderThickness="1"
                                             CornerRadius="9" Padding="10,7" Margin="0,0,6,6">
-                                        <ContentPresenter x:Name="Libelle" TextElement.Foreground="{StaticResource Texte2}" TextElement.FontSize="12" TextElement.FontWeight="SemiBold" />
+                                        <ContentPresenter x:Name="Libelle" TextElement.Foreground="{DynamicResource Texte2}" TextElement.FontSize="12" TextElement.FontWeight="SemiBold" />
                                     </Border>
                                     <ControlTemplate.Triggers>
                                         <Trigger Property="IsMouseOver" Value="True">
-                                            <Setter TargetName="Puce" Property="BorderBrush" Value="{StaticResource Ambre}" />
+                                            <Setter TargetName="Puce" Property="BorderBrush" Value="{DynamicResource Ambre}" />
                                         </Trigger>
                                         <Trigger Property="IsSelected" Value="True">
-                                            <Setter TargetName="Puce" Property="Background" Value="{StaticResource Ambre}" />
-                                            <Setter TargetName="Puce" Property="BorderBrush" Value="{StaticResource Ambre}" />
-                                            <Setter TargetName="Libelle" Property="TextElement.Foreground" Value="{StaticResource Blanc}" />
+                                            <Setter TargetName="Puce" Property="Background" Value="{DynamicResource Ambre}" />
+                                            <Setter TargetName="Puce" Property="BorderBrush" Value="{DynamicResource Ambre}" />
+                                            <Setter TargetName="Libelle" Property="TextElement.Foreground" Value="{DynamicResource Blanc}" />
                                         </Trigger>
                                         <Trigger Property="IsEnabled" Value="False">
                                             <Setter TargetName="Puce" Property="Opacity" Value="0.5" />
-                                            <Setter TargetName="Libelle" Property="TextElement.Foreground" Value="{StaticResource Rouge}" />
+                                            <Setter TargetName="Libelle" Property="TextElement.Foreground" Value="{DynamicResource Rouge}" />
                                             <Setter Property="Cursor" Value="No" />
                                         </Trigger>
                                     </ControlTemplate.Triggers>
@@ -250,6 +250,6 @@
             <Setter Property="FontFamily" Value="{StaticResource Mono}" />
             <Setter Property="FontSize" Value="26" />
             <Setter Property="FontWeight" Value="Bold" />
-            <Setter Property="Foreground" Value="{StaticResource Texte}" />
+            <Setter Property="Foreground" Value="{DynamicResource Texte}" />
         </Style>
 </ResourceDictionary>
