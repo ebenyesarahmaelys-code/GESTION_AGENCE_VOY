@@ -2,10 +2,10 @@
         xmlns="http://schemas.microsoft.com/winfx/2006/xaml/presentation"
         xmlns:x="http://schemas.microsoft.com/winfx/2006/xaml"
         Title="TransGest" Width="420" SizeToContent="Height" ResizeMode="NoResize" WindowStartupLocation="CenterOwner"
-        Background="{StaticResource Fond}" FontFamily="Segoe UI">
+        Background="{DynamicResource Fond}" FontFamily="Segoe UI">
     <!-- Petite fenêtre pour saisir une valeur (ex. la nouvelle date de fin d'une assurance) -->
     <StackPanel Margin="24">
-        <TextBlock x:Name="Titre" FontSize="18" FontWeight="Bold" Foreground="{StaticResource Texte}" TextWrapping="Wrap" Margin="0,0,0,14" />
+        <TextBlock x:Name="Titre" FontSize="18" FontWeight="Bold" Foreground="{DynamicResource Texte}" TextWrapping="Wrap" Margin="0,0,0,14" />
         <TextBlock x:Name="Libelle" Style="{StaticResource Etiquette}" />
         <TextBox x:Name="Valeur" Height="42" FontFamily="{StaticResource Mono}" FontSize="16" KeyDown="OnTouche" />
         <UniformGrid Columns="2" Margin="0,18,0,0">
